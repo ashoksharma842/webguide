@@ -1,0 +1,7 @@
+Arduino target: esp32:esp32:esp32 (ESP32 Dev Module)
+Espressif Arduino core: 3.3.7
+Full sketch: compiled successfully.
+Flash: 343515 bytes out of 1310720. Global RAM: 23184 out of 327680.
+Control math and drive sequencer: 1245914 assertions passed.
+Full sketch integration replay with simulated inputs: passed.
+Physical board, LCD, touch controller and oscilloscope not tested.

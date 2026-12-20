@@ -1,0 +1,12 @@
+/build/
+/build-tools/data/
+/build-tools/downloads/
+/build-tools/user/
+/build-tools/bin/
+*.bin
+*.elf
+*.map
+.env
+.env.*
+*.pem
+*.key
