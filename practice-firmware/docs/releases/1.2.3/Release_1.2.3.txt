@@ -1,0 +1,10 @@
+WebGuidePractice 1.2.3 — classic ESP32 practice board only
+- Install this app-only .bin through the currently installed firmware's
+  Wi-Fi and password. Save the file before switching Wi-Fi.
+- From the next OTA session: scan the LCD's Wi-Fi QR with your phone camera
+  and tap Join. Or join WG-UPDATE-xxxx using the displayed eight-digit code.
+  The password is generated when OTA mode starts. Once joined, open
+  http://192.168.4.1 in your browser.
+- USB power only, H1 unplugged. Hold S1 + CENTRE, tap EN and release after
+  about one second to start OTA. Wi-Fi remains off in normal operation.
+- Carries forward the 1.2.2 orientation and live pot readouts.

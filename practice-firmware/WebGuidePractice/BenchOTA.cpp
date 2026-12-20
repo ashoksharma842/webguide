@@ -5,11 +5,12 @@
 #include <Update.h>
 #include <esp_ota_ops.h>
 #include <esp_random.h>
+#include <qrcode.h>
 
 namespace {
 WebServer web(80);
 TFT_eSPI* tft;
-char ssid[24], wifiKey[20], token[25];
+char ssid[24], wifiKey[9], token[25];
 size_t capacity = 0;
 uint32_t lastActivity = 0, rebootAt = 0;
 bool serving = false, rebootPending = false;
@@ -23,6 +24,20 @@ void banner(const char* line, uint16_t color) {
   tft->fillRect(8, 182, 304, 50, TFT_BLACK);
   tft->setCursor(12, 184);
   tft->println(line);
+}
+
+void drawWifiQr(esp_qrcode_handle_t qr) {
+  constexpr int left = 12, top = 55, quiet = 4, scale = 3;
+  const int modules = esp_qrcode_get_size(qr);
+  const int square = (modules + 2 * quiet) * scale;
+  tft->startWrite();
+  tft->fillRect(left, top, square, square, TFT_WHITE);
+  for (int y = 0; y < modules; ++y)
+    for (int x = 0; x < modules; ++x)
+      if (esp_qrcode_get_module(qr, x, y))
+        tft->fillRect(left + (x + quiet) * scale, top + (y + quiet) * scale,
+                      scale, scale, TFT_BLACK);
+  tft->endWrite();
 }
 
 void page() {
@@ -173,15 +188,21 @@ void BenchOTA::start(TFT_eSPI& screen) {
   tft->setCursor(12, 6);
   tft->println("WEB GUIDE   OTA MODE  " WG_VERSION);
   tft->setCursor(12, 30);
-  tft->println("PWM OFF    CURRENT N/A");
+  tft->println("USB ON    H1 UNPLUGGED");
   const esp_partition_t* slot = esp_ota_get_next_update_partition(nullptr);
   if (!slot) { banner("No OTA slot. Reflash via USB.", TFT_RED); return; }
   capacity = slot->size;
   WiFi.persistent(false);
   if (!WiFi.mode(WIFI_AP)) { banner("Wi-Fi failed. Reset to retry.", TFT_RED); return; }
-  const uint32_t a = esp_random(), b = esp_random(), c = esp_random(), d = esp_random(), e = esp_random();
-  snprintf(ssid, sizeof ssid, "WG-OTA-%04X", unsigned(ESP.getEfuseMac() & 0xffff));
-  snprintf(wifiKey, sizeof wifiKey, "%08lX%08lX", (unsigned long)a, (unsigned long)b);
+  const uint32_t c = esp_random(), d = esp_random(), e = esp_random();
+  // Fresh eight-digit SoftAP password; never use an open or fixed network.
+  // Distinct SSID prevents phones retrying the older, long saved password.
+  snprintf(ssid, sizeof ssid, "WG-UPDATE-%04X", unsigned(ESP.getEfuseMac() & 0xffff));
+  constexpr uint32_t codeCount = 90000000;
+  constexpr uint32_t limit = (UINT32_MAX / codeCount) * codeCount;
+  uint32_t sample;
+  do { sample = esp_random(); } while (sample >= limit);
+  snprintf(wifiKey, sizeof wifiKey, "%08lu", (unsigned long)(10000000 + sample % codeCount));
   snprintf(token, sizeof token, "%08lX%08lX%08lX", (unsigned long)c, (unsigned long)d, (unsigned long)e);
   if (!WiFi.softAPConfig(address, address, mask) || !WiFi.softAP(ssid, wifiKey, 6, 0, 1)) {
     WiFi.mode(WIFI_OFF);
@@ -189,11 +210,21 @@ void BenchOTA::start(TFT_eSPI& screen) {
   }
   const String ip = WiFi.softAPIP().toString();
   Serial.printf("Local OTA SSID: %s | password: %s | URL: http://%s\n", ssid, wifiKey, ip.c_str());
-  tft->setCursor(12, 60); tft->print("Join Wi-Fi: "); tft->println(ssid);
-  tft->setCursor(12, 82); tft->print("Password: "); tft->println(wifiKey);
-  tft->setCursor(12, 104); tft->print("Open http://"); tft->println(ip);
-  tft->setCursor(12, 134); tft->println("Leave USB connected. H1 unplugged.");
-  tft->setCursor(12, 154); tft->println("Reset to exit when not installing.");
+  // The SSID and password are generated above from ASCII letters/digits/hyphen
+  // only, so no escaping is needed for the Wi-Fi QR format.
+  char wifiPayload[64];
+  const int len = snprintf(wifiPayload, sizeof wifiPayload,
+                           "WIFI:T:WPA;S:%s;P:%s;;", ssid, wifiKey);
+  esp_qrcode_config_t qr{drawWifiQr, 4, ESP_QRCODE_ECC_MED};
+  const bool qrReady = len > 0 && size_t(len) < sizeof wifiPayload &&
+      esp_qrcode_generate(&qr, wifiPayload) == ESP_OK;
+  tft->setCursor(147, 55); tft->println(qrReady ? "Scan to join Wi-Fi" : "Join Wi-Fi manually");
+  tft->setCursor(147, 78); tft->println(ssid);
+  tft->setCursor(147, 99); tft->println("Wi-Fi password:");
+  tft->setTextSize(2);
+  tft->setCursor(147, 117); tft->println(wifiKey);
+  tft->setTextSize(1);
+  tft->setCursor(147, 154); tft->print("http://"); tft->println(ip);
   banner("Waiting for an update...", TFT_CYAN);
   web.collectHeaders(fields, sizeof fields / sizeof fields[0]);
   web.on("/", HTTP_GET, page);
