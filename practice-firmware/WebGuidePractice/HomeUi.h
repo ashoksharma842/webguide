@@ -133,10 +133,13 @@ class Display {
    }
   }
   if(first||s.alarm!=old_.alarm||s.mode!=old_.mode){
-   static const char* status[]={"USB BENCH","PWM ERROR","OVER CURRENT","EDGE LOST","GAIN NOT SAVED"};
+   static const char* status[]={"USB BENCH","PWM ERROR","OVER CURRENT","EDGE LOST","GAIN NOT SAVED","MOTOR TIMEOUT","LEFT LIMIT","RIGHT LIMIT",
+     "24 V RANGE","INTERLOCK","PANEL LOCK","PANEL LINK LOST","S3 LINE LOST","MOTOR DRIVER FAULT"};
    t.fillRect(0,221,320,19,visual::panel());t.fillRect(0,221,320,1,visual::outline());
    txt(t,status[s.alarm],8,226,s.alarm?visual::fault():visual::muted(),visual::panel(),1);
-   if(s.mode==bench::Manual)txt(t,"Hold Manual for settings",312,230,visual::white(),visual::panel(),1,MR_DATUM);
+   if(s.alarm>=8)txt(t,"DEMO | Tap Manual",312,230,visual::white(),visual::panel(),1,MR_DATUM);
+   else if(s.alarm==bench::RunTimeout)txt(t,"Reverse to recover",312,230,visual::white(),visual::panel(),1,MR_DATUM);
+   else if(s.mode==bench::Manual)txt(t,"Hold Manual for settings",312,230,visual::white(),visual::panel(),1,MR_DATUM);
   }
   t.endWrite();old_=s;dirty_=false;
  }

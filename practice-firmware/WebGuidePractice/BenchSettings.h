@@ -1,6 +1,7 @@
 #pragma once
 #include "Control.h"
 #include "Guide.h"
+#include "EkrBench.h"
 
 namespace bench {
 struct SensorRange {
@@ -53,11 +54,13 @@ constexpr uint32_t settingsHoldMs = 1000;
 
 class TFT_eSPI;
 namespace BenchSettings {
-enum Screen { Main, Menu, Sensors, Limit, GuidePoint, MaterialSetup, DisplaySetup };
+enum Screen { Main, Menu, Sensors, Limit, GuidePoint, MaterialSetup, DisplaySetup, EkrMenu, EkrGuiding, EkrActuator, EkrFaultDemo, EkrInterfaces, EkrSystem };
 extern Screen screen;
 extern bench::Config config;
 extern bench::GuideConfig guide;
 extern uint16_t centreGain;
+extern bench::EkrOptions ekr;
+extern int demo;
 bool saveGuide(const bench::GuideConfig& next);
 bool saveCentreGain(uint16_t value);
 extern bench::CurrentTrip trip;

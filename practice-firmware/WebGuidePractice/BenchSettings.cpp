@@ -14,12 +14,24 @@ Config config;
 GuideConfig guide;
 uint16_t centreGain=1;
 CurrentTrip trip;
+EkrOptions ekr;
+int demo=0;
 namespace {
 int row = 0, pendingLimit = 0, editProfile=0, materialSensor=0, pendingTarget=2048, capturedClear=-1;
 uint32_t lastUpdate = 0;
 int shown[4] = {-1,-1,-1,-1};
 constexpr Rect sensorMenu{6,75,68,68}, guideMenu{86,75,68,68};
-constexpr Rect displayMenu{8,194,99,36};
+constexpr Rect displayMenu{8,194,94,36}, ekrMenu{113,194,94,36};
+constexpr Rect grid(int col,int row){return Rect{8+154*col,42+47*row,150,40};}
+constexpr Rect picker(int row){return Rect{8,43+24*row,304,23};}
+int actuatorItem=0, interfacePage=0;
+bool saveEkr(const EkrOptions& p){
+  if(!p.valid())return false;
+  Preferences prefs;
+  if(!prefs.begin("wg-bench-cfg",false)||
+     prefs.putBytes("ekr-v1",&p,sizeof p)!=sizeof p)return false;
+  ekr=p;return true;
+}
 constexpr Rect darkKey{8,55,145,38}, lightKey{165,55,147,38};
 constexpr Rect dimKey{8,117,69,38}, brightKey{243,117,69,38};
 constexpr Rect teachMenu{166,75,68,68}, currentMenu{246,75,68,68}, menuBack{213,194,99,36};
@@ -100,7 +112,70 @@ void draw(TFT_eSPI& t, const int raw[4]) {
     tile(t,teachMenu,ui::Icon::Auto,"Material","teach");
     tile(t,currentMenu,ui::Icon::Current,"Max","current");
     button(t,displayMenu,"DISPLAY");
+    button(t,ekrMenu,"MORE");
     button(t,menuBack,"BACK");
+  } else if(screen==EkrMenu) {
+    label(t,10,10,"COMMISSIONING  /  USB BENCH",visual::marker());
+    button(t,grid(0,0),"GUIDING");button(t,grid(1,0),"ACTUATOR");
+    button(t,grid(0,1),"FAULT DEMO");button(t,grid(1,1),"FIELD INTERFACES");
+    button(t,grid(0,2),"SYSTEM");
+    button(t,backKey,"BACK");
+  } else if(screen==EkrGuiding) {
+    label(t,10,9,"GUIDING SETUP",visual::marker());
+    button(t,grid(0,0),(ekr.enabled&1)?"S1: ENABLED":"S1: DISABLED");
+    button(t,grid(1,0),(ekr.enabled&2)?"S2: ENABLED":"S2: DISABLED");
+    button(t,grid(0,1),ekr.reverseAuto?"AUTO: REVERSED":"AUTO: NORMAL");
+    button(t,grid(1,1),ekr.reverseCentre?"CENTRE: REVERSED":"CENTRE: NORMAL");
+    label(t,10,143,"Teach clear/covered for sensor polarity.");
+    label(t,10,160,"At least one edge sensor stays enabled.");
+    button(t,backKey,"BACK");
+  } else if(screen==EkrActuator) {
+    label(t,10,8,"ACTUATOR  /  BENCH TEST",visual::marker());
+    button(t,picker(0),ekr.limits?"TRAVEL LIMITS ON - NMR POT":"TRAVEL LIMITS OFF");
+    char values[64];
+    snprintf(values,sizeof values,"Left %u%%   Centre %u%%   Right %u%%",unsigned(ekr.left),unsigned(ekr.centre),unsigned(ekr.right));
+    label(t,12,75,values);
+    snprintf(values,sizeof values,"Same-direction timeout: %u s",unsigned(ekr.seconds));
+    label(t,12,94,values);
+    const char* edit[]={"LEFT LIMIT","CENTRE","RIGHT LIMIT","TIMEOUT"};
+    button(t,{8,119,65,33},"-");
+    button(t,{79,119,162,33},edit[actuatorItem]);
+    button(t,{247,119,65,33},"+");
+    label(t,10,157,"Tap the middle button to select a value.");
+    label(t,10,174,"Left / centre / right must stay in order.");
+    button(t,backKey,"BACK");
+  } else if(screen==EkrFaultDemo) {
+    label(t,10,8,"FAULT DEMO  /  PWM STAYS OFF",visual::marker());
+    button(t,picker(0),"24 V OUT OF RANGE");
+    button(t,picker(1),"CONTROLLER INTERLOCK");
+    button(t,picker(2),"PANEL LOCK");
+    button(t,picker(3),"PANEL LINK LOST");
+    button(t,picker(4),"S3 LINE LOST");
+    button(t,picker(5),"MOTOR DRIVER FAULT");
+    button(t,backKey,"BACK");
+  } else if(screen==EkrInterfaces) {
+    label(t,10,8,"FIELD INTERFACES  /  NOT LIVE",visual::marker());
+    if(interfacePage==0){
+      label(t,10,42,"S1/S2: 0-10 V target; bench uses pots.");
+      label(t,10,66,"+/-10 V and 4-20 mA need input hardware.");
+      label(t,10,90,"EMS/OMG: feedback interface required.");
+      label(t,10,114,"24 V, driver faults and stop: motor I/O.");
+    } else {
+      label(t,10,42,"PLC remote and EFE trim: needs inputs.");
+      label(t,10,66,"S3 / watchdog: needs CLS Pro 600.");
+      label(t,10,90,"Panel bus/address/termination: no bus");
+      label(t,10,114,"on this integrated touchscreen.");
+    }
+    button(t,saveKey,"NEXT");button(t,backKey,"BACK");
+  } else if(screen==EkrSystem) {
+    label(t,10,8,"SYSTEM INFO",visual::marker());
+    label(t,10,42,"Web Guide Practice 1.3.2");
+    label(t,10,66,"ESP32-WROOM / 320 x 240 touch");
+    label(t,10,90,"USB power only. Leave H1 unplugged.");
+    label(t,10,114,"No actuator or 24 V supply connected.");
+    label(t,10,139,"Restore defaults for commissioning only.");
+    button(t,{8,193,173,37},"RESET COMMISSIONING");
+    button(t,backKey,"BACK");
   } else if (screen==DisplaySetup) {
     label(t,10,9,"DISPLAY SETTINGS",visual::marker());
     label(t,10,34,"High contrast theme");
@@ -180,6 +255,9 @@ void load() {
   if(prefs.getBytesLength("display-v1")==sizeof display &&
      prefs.getBytes("display-v1",&display,sizeof display)==sizeof display && display.valid())
     visual::prefs=display;
+  EkrOptions e;
+  if(prefs.getBytesLength("ekr-v1")==sizeof e &&
+     prefs.getBytes("ekr-v1",&e,sizeof e)==sizeof e&&e.valid())ekr=e;
   uint16_t c;
   if(prefs.getBytesLength("centre-gain")==sizeof c &&
      prefs.getBytes("centre-gain",&c,sizeof c)==sizeof c && c<=gainMax) centreGain=c;
@@ -208,8 +286,57 @@ void tap(TFT_eSPI& t, int x, int y, const int raw[4]) {
     else if (tileHit(guideMenu,x,y)) {screen=GuidePoint; pendingTarget=guide.profiles[editProfile].target;}
     else if (tileHit(teachMenu,x,y)) {screen=MaterialSetup; capturedClear=-1;}
     else if (displayMenu.hit(x,y)) screen=DisplaySetup;
+    else if (ekrMenu.hit(x,y)) screen=EkrMenu;
     else return;
     draw(t,raw);
+  } else if(screen==EkrMenu) {
+    if(backKey.hit(x,y))screen=Menu;
+    else if(grid(0,0).hit(x,y))screen=EkrGuiding;
+    else if(grid(1,0).hit(x,y))screen=EkrActuator;
+    else if(grid(0,1).hit(x,y))screen=EkrFaultDemo;
+    else if(grid(1,1).hit(x,y)){screen=EkrInterfaces;interfacePage=0;}
+    else if(grid(0,2).hit(x,y))screen=EkrSystem;
+    else return;
+    draw(t,raw);
+  } else if(screen==EkrGuiding || screen==EkrActuator) {
+    if(backKey.hit(x,y)){screen=EkrMenu;draw(t,raw);return;}
+    EkrOptions next=ekr;
+    if(screen==EkrGuiding){
+      if(grid(0,0).hit(x,y))next.enabled^=1;
+      else if(grid(1,0).hit(x,y))next.enabled^=2;
+      else if(grid(0,1).hit(x,y))next.reverseAuto^=1;
+      else if(grid(1,1).hit(x,y))next.reverseCentre^=1;
+      else return;
+      if(!next.enabled)return;
+    } else {
+      if(picker(0).hit(x,y))next.limits^=1;
+      else if(Rect{79,119,162,33}.hit(x,y)){actuatorItem=(actuatorItem+1)%4;draw(t,raw);return;}
+      else {
+        const int d=Rect{247,119,65,33}.hit(x,y)?1:Rect{8,119,65,33}.hit(x,y)?-1:0;
+        if(!d)return;
+        if(actuatorItem==0)next.left=clamp(next.left+d,0,next.centre-1);
+        if(actuatorItem==1)next.centre=clamp(next.centre+d,next.left+1,next.right-1);
+        if(actuatorItem==2)next.right=clamp(next.right+d,next.centre+1,100);
+        if(actuatorItem==3)next.seconds=clamp(next.seconds+d*5,5,90);
+      }
+    }
+    if(!saveEkr(next)){message(t,"Settings not saved",visual::fault());return;}
+    draw(t,raw);
+  } else if(screen==EkrFaultDemo) {
+    if(backKey.hit(x,y)){screen=EkrMenu;draw(t,raw);return;}
+    for(int i=0;i<6;++i)if(picker(i).hit(x,y)){
+      demo=SupplyRange+i;screen=Main;return;
+    }
+  } else if(screen==EkrInterfaces) {
+    if(backKey.hit(x,y))screen=EkrMenu;
+    else if(saveKey.hit(x,y))interfacePage^=1;
+    else return;
+    draw(t,raw);
+  } else if(screen==EkrSystem) {
+    if(backKey.hit(x,y)){screen=EkrMenu;draw(t,raw);return;}
+    if(!Rect{8,193,173,37}.hit(x,y))return;
+    if(!saveEkr(EkrOptions{})){message(t,"Settings not saved",visual::fault());return;}
+    draw(t,raw);message(t,"Commissioning defaults restored",visual::cyan());
   } else if (screen==DisplaySetup) {
     if(backKey.hit(x,y)){screen=Menu;draw(t,raw);return;}
     auto next=visual::prefs;

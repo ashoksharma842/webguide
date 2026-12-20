@@ -178,5 +178,38 @@ int main(int argc,char**){
  assert(bench::goalForSensor(3,2,2148,1700,1900)==1700);
  bench::SensorPick pick;
  assert(!pick.touch(2,UINT32_MAX-99) && pick.touch(1,25)==3); // millis wraps safely
- puts("Native LCD modes, fault, signed GP, all hit zones and preserved controls passed");
+ // Configure commissioning through the real touch entry points.
+ tapKey(ManualKey);waitTime(settingsHoldMs+70);tap(160,212);
+ assert(BenchSettings::screen==BenchSettings::EkrMenu && pwmLog==0);
+ tap(75,60);tap(75,60);tap(231,62); // disable S1, cannot disable last remaining S2
+ assert(BenchSettings::ekr.enabled==2);
+ tap(73,109);assert(BenchSettings::ekr.reverseAuto==1);
+ tap(276,210);tap(235,60);
+ assert(BenchSettings::screen==BenchSettings::EkrActuator);
+ tap(100,52);assert(BenchSettings::ekr.limits==1);
+ for(int i=0;i<3;++i)tap(160,140);
+ for(int i=0;i<9;++i)tap(40,140);
+ assert(BenchSettings::ekr.seconds==5);
+ BenchSettings::ekr=bench::EkrOptions{};BenchSettings::load();
+ assert(BenchSettings::ekr.seconds==5&&BenchSettings::ekr.limits==1&&BenchSettings::ekr.enabled==2);
+ tap(276,210);tap(276,210);tap(265,210);
+ assert(selected==2);
+ tapKey(S1Key);waitTime(460);assert(selected==2);
+ adc[35]=4095;tapKey(RightKey);assert(pwmLog==0&&tft.at(8,226)=="RIGHT LIMIT");
+ tapKey(LeftKey);assert(pwmLog==204);release();
+ adc[35]=2048;tapKey(RightKey);waitTime(5050);
+ assert(pwmLog==0&&runTimer.latched==1&&tft.at(8,226)=="MOTOR TIMEOUT");
+ tapKey(RightKey);assert(pwmLog==0);
+ tapKey(LeftKey);assert(pwmLog==204&&runTimer.latched==0);release();
+ const char* expected[]={"24 V RANGE","INTERLOCK","PANEL LOCK","PANEL LINK LOST","S3 LINE LOST","MOTOR DRIVER FAULT"};
+ for(int i=0;i<6;++i){
+   tapKey(ManualKey);waitTime(settingsHoldMs+70);tap(160,212);tap(75,105);
+   tap(130,54+i*24);
+   assert(BenchSettings::demo==8+i&&tft.at(8,226)==expected[i]&&pwmLog==0);
+   tapKey(AutoKey);tapKey(RightKey);assert(mode==Manual&&pwmLog==0);
+   tapKey(ManualKey);release();assert(!BenchSettings::demo&&pwmLog==0);
+ }
+ MotorTimer wrap;wrap.observe(1,UINT32_MAX-1999,5000);
+ wrap.observe(1,3000,5000);assert(wrap.latched==1);
+ puts("Commissioning persistence, jog timeout/recovery, limits, fault demos and old regressions passed");
 }

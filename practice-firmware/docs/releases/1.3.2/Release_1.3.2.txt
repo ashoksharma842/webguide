@@ -1,0 +1,6 @@
+Practice app only. ESP32-WROOM with Arduino-ESP32 3.3.7; USB power, H1 unplugged.
+Settings > MORE adds commissioning options, fault demos, hardware dependencies and system info.
+Actual bench tests: motor activation timeout, directional pot-simulated limits, saved independent reversal and sensor enable.
+Demos never drive PWM; leave by tapping Manual. All real field/mains/motor signals remain unwired and unverified.
+The same OTA Wi-Fi password, partition and settings remain valid.
+SHA256 (app-only OTA bin): fe4bcf78dd3db00f2ed8a10855da7bde49def06a530b7e31205d1b3555741eee

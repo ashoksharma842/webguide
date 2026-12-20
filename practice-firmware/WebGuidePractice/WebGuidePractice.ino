@@ -35,7 +35,7 @@ Source source = NamurPot;
 int selected = 1;
 EdgeAlarm edgeAlarm;
 SensorPick sensorPick;
-void applySensorPick(int picked){if(picked)selected=picked;}
+void applySensorPick(int picked){if(BenchSettings::ekr.supports(picked))selected=picked;}
 bool guideSaveFailed = false;
 int activeGain() {
   return mode==Centre ? BenchSettings::centreGain : BenchSettings::guide.profiles[indexFor(selected)].gain;
@@ -48,6 +48,7 @@ bool touchManualHold = false, physicalManualHold = false;
 uint32_t touchManualSince = 0, physicalManualSince = 0;
 Drive commanded = {0, 0};
 Sequencer sequencer;
+MotorTimer runTimer;
 int rawAdc[4] = {};
 bool homeRedraw = true;
 void paintHome();
@@ -112,6 +113,13 @@ void changeGain(int delta) {
   }
 }
 void action(Key k) {
+  if(BenchSettings::demo) {
+    if(k==ManualKey){
+      BenchSettings::demo=0;heldKey=-1;touchManualHold=physicalManualHold=false;
+      touchLocked=true;idleStarted=false;homeRedraw=true;
+    }
+    return;
+  }
   switch (k) {
     case AutoKey: setMode(Auto); break;
     case ManualKey: setMode(Manual); break;
@@ -249,12 +257,15 @@ void loop() {
   rawAdc[3] = analogRead(current);
   readKeys();
   if (BenchSettings::screen != BenchSettings::Main) {
+    runTimer.observe(0,millis(),0);
     writeDrive(sequencer.step(0, millis()));
     BenchSettings::live(tft, rawAdc);
     delay(2);
     return;
   }
   applySensorPick(sensorPick.poll(millis()));
+  const auto& ekr=BenchSettings::ekr;
+  selected=ekr.pick(selected);
   const auto& cfg = BenchSettings::config;
   const auto& guide = BenchSettings::guide;
   const auto& profile = guide.profiles[indexFor(selected)];
@@ -264,21 +275,33 @@ void loop() {
   if(guide.material[0].ready()) a=guide.material[0].coverage(rawAdc[0]);
   if(guide.material[1].ready()) b=guide.material[1].coverage(rawAdc[1]);
   int jog = heldKey == LeftKey ? -1 : heldKey == RightKey ? 1 : 0;
-  int req=demand(mode,edge,n,source,activeGain(),jog);
+  const bool centreUsesPot=mode==Centre && source==NamurPot;
+  const int centreN=clamp(n+2048-(int(ekr.centre)*4095+50)/100,0,4095);
+  int req=demand(mode,edge,centreN,source,activeGain(),jog);
+  if(centreUsesPot && ekr.reverseCentre)req=-req;
   if(mode==Auto) {
     if(sensorPick.waiting()) {
       edgeAlarm.pending=false; // do not age a fault on a profile being changed
       req=0;
     } else req=edgeAlarm.gate(guideMissing(guide,selected,rawAdc),
-                             guideRequest(profile,edge),millis());
+                             (ekr.reverseAuto?-1:1)*guideRequest(profile,edge),millis());
   }
   else if(edgeAlarm.latched) req=0; // Only Manual acknowledges the edge alarm.
 
   req = BenchSettings::trip.gate(cfg, c, req);
-  writeDrive(sequencer.step(req, millis()));
+  const int limit=travelLimit(ekr,adcPercent(n),req);
+  // A directional travel stop allows movement away from the active end.
+  if((limit==LeftLimit&&req<0)||(limit==RightLimit&&req>0))req=0;
+  const uint32_t tick=millis(), maxRun=uint32_t(ekr.seconds)*1000;
+  const int command=BenchSettings::demo?0:runTimer.gate(req);
+  Drive proposed=sequencer.step(command,tick);
+  runTimer.observe(pwmOK?proposed.direction:0,tick,maxRun);
+  if(proposed.direction && !runTimer.gate(proposed.direction))proposed=sequencer.step(0,tick);
+  writeDrive(proposed);
 
-  const int alarm = !pwmOK ? 1 : BenchSettings::trip.latched ? 2 :
-      edgeAlarm.latched ? 3 : guideSaveFailed ? 4 : 0;
+  const int alarm = BenchSettings::demo ? BenchSettings::demo :
+      !pwmOK ? 1 : BenchSettings::trip.latched ? 2 : edgeAlarm.latched ? 3 :
+      runTimer.latched ? RunTimeout : limit ? limit : guideSaveFailed ? 4 : 0;
   static int lastMode=-1,lastHeld=-2,lastAlarm=-1,lastSelection=-1,lastSource=-1;
   static uint32_t lastDraw=0,lastReport=0;
   const uint32_t now=millis();

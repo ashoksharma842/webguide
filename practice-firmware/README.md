@@ -1,6 +1,6 @@
 # Web Guide Practice firmware
 
-Recovered source snapshot **1.3.1** for the classic ESP32-WROOM practice board and 320×240 ILI9341 touchscreen. See [CHANGELOG](CHANGELOG.md) for changes and [archived release notes](docs/releases/).
+Recovered source snapshot **1.3.2** for the classic ESP32-WROOM practice board and 320×240 ILI9341 touchscreen. See [CHANGELOG](CHANGELOG.md) for changes and [archived release notes](docs/releases/).
 
 **Bench only:** USB power, H1 unplugged. Not production motor firmware. Current and position are simulated by pots.
 
