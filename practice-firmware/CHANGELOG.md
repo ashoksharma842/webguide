@@ -2,6 +2,10 @@
 
 Reconstructed in order from the saved source archives; dates and hashes are not the original development history. Release tags identify the recovered snapshots.
 
+## 1.3.0 — Remember the OTA Wi-Fi network
+
+Stores unique board-generated Wi-Fi credentials so the phone can reconnect without re-entering them.
+
 ## 1.2.9 — Persist gain per tap and show ten sensor beams
 
 Saves gain immediately for the active profile and shows beam coverage and guide-point markers.

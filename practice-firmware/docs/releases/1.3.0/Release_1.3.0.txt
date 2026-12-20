@@ -1,0 +1,14 @@
+WebGuidePractice 1.3.0 — classic ESP32 practice board only.
+USB power only with H1 unplugged. Use the old OTA network/QR one last
+time to install this app-only binary.
+
+Next OTA session: scan the displayed QR once, then tap Join for the new
+WG-UPLOAD-xxxxxx Wi-Fi. The board keeps its own randomly generated password.
+Later OTA sessions: connect to that remembered Wi-Fi, go to
+http://192.168.4.1 and upload. If the phone stays on home Wi-Fi, select
+WG-UPLOAD-xxxxxx manually in Wi-Fi settings. No password re-entry should
+be needed unless the phone forgets the network or the board flash is erased.
+
+The QR and manual password remain available on the LCD. OTA is still
+local and password-protected, only active in maintenance mode, and times
+out after ten minutes of inactivity. No change to guiding/display settings.

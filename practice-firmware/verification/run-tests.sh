@@ -8,3 +8,5 @@ cp WebGuidePractice/WebGuidePractice.ino "$tmp/sketch.h"
 g++ -std=c++11 -Wall -Wextra -Werror -I "$tmp" -I verification/mock "$tmp/BenchSettings.cpp" verification/mock/test.cpp -o "$tmp/test"
 "$tmp/test"
 "$tmp/test" ota
+g++ -std=c++11 -Wall -Wextra -Werror -I WebGuidePractice verification/ota_wifi_key_test.cpp -o "$tmp/wifi"
+"$tmp/wifi"

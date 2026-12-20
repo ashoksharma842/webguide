@@ -1,5 +1,7 @@
 #include "BenchOTA.h"
 #include "OtaImage.h"
+#include "OtaWifiKey.h"
+#include <Preferences.h>
 #include <WiFi.h>
 #include <WebServer.h>
 #include <Update.h>
@@ -10,7 +12,7 @@
 namespace {
 WebServer web(80);
 TFT_eSPI* tft;
-char ssid[24], wifiKey[9], token[25];
+char ssid[24], wifiKey[otaWifi::keyLength+1], token[25];
 size_t capacity = 0;
 uint32_t lastActivity = 0, rebootAt = 0;
 bool serving = false, rebootPending = false;
@@ -195,21 +197,23 @@ void BenchOTA::start(TFT_eSPI& screen) {
   WiFi.persistent(false);
   if (!WiFi.mode(WIFI_AP)) { banner("Wi-Fi failed. Reset to retry.", TFT_RED); return; }
   const uint32_t c = esp_random(), d = esp_random(), e = esp_random();
-  // Fresh eight-digit SoftAP password; never use an open or fixed network.
-  // Distinct SSID prevents phones retrying the older, long saved password.
-  snprintf(ssid, sizeof ssid, "WG-UPDATE-%04X", unsigned(ESP.getEfuseMac() & 0xffff));
-  constexpr uint32_t codeCount = 90000000;
-  constexpr uint32_t limit = (UINT32_MAX / codeCount) * codeCount;
-  uint32_t sample;
-  do { sample = esp_random(); } while (sample >= limit);
-  snprintf(wifiKey, sizeof wifiKey, "%08lu", (unsigned long)(10000000 + sample % codeCount));
+  // New distinct SSID avoids the phone reusing a 1.x temporary password.
+  snprintf(ssid, sizeof ssid, "WG-UPLOAD-%06X", unsigned(ESP.getEfuseMac() & 0xffffff));
+  {
+    Preferences prefs;
+    if (!prefs.begin("wg-ota", false) || !otaWifi::loadOrCreate(prefs, esp_random, wifiKey)) {
+      WiFi.mode(WIFI_OFF);
+      banner("Could not save Wi-Fi key. Reset to retry.", TFT_RED);
+      return;
+    }
+  }
   snprintf(token, sizeof token, "%08lX%08lX%08lX", (unsigned long)c, (unsigned long)d, (unsigned long)e);
   if (!WiFi.softAPConfig(address, address, mask) || !WiFi.softAP(ssid, wifiKey, 6, 0, 1)) {
     WiFi.mode(WIFI_OFF);
     banner("Wi-Fi failed. Reset to retry.", TFT_RED); return;
   }
   const String ip = WiFi.softAPIP().toString();
-  Serial.printf("Local OTA SSID: %s | password: %s | URL: http://%s\n", ssid, wifiKey, ip.c_str());
+  Serial.printf("Local OTA SSID: %s | URL: http://%s\n", ssid, ip.c_str());
   // The SSID and password are generated above from ASCII letters/digits/hyphen
   // only, so no escaping is needed for the Wi-Fi QR format.
   char wifiPayload[64];
@@ -218,12 +222,11 @@ void BenchOTA::start(TFT_eSPI& screen) {
   esp_qrcode_config_t qr{drawWifiQr, 4, ESP_QRCODE_ECC_MED};
   const bool qrReady = len > 0 && size_t(len) < sizeof wifiPayload &&
       esp_qrcode_generate(&qr, wifiPayload) == ESP_OK;
-  tft->setCursor(147, 55); tft->println(qrReady ? "Scan to join Wi-Fi" : "Join Wi-Fi manually");
+  tft->setCursor(147, 55); tft->println(qrReady ? "Scan QR on first use" : "Join Wi-Fi manually");
   tft->setCursor(147, 78); tft->println(ssid);
   tft->setCursor(147, 99); tft->println("Wi-Fi password:");
-  tft->setTextSize(2);
   tft->setCursor(147, 117); tft->println(wifiKey);
-  tft->setTextSize(1);
+  tft->setCursor(147, 135); tft->println("Saved after first join");
   tft->setCursor(147, 154); tft->print("http://"); tft->println(ip);
   banner("Waiting for an update...", TFT_CYAN);
   web.collectHeaders(fields, sizeof fields / sizeof fields[0]);
