@@ -1,0 +1,21 @@
+WebGuidePractice 1.3.1 — classic ESP32 practice board only.
+Keep H1 unplugged, USB power only. Install through the saved WG-UPLOAD
+Wi-Fi network at http://192.168.4.1.
+
+Implements the approved 320×240 main screen: labeled mode keys, larger
+sensor cards, ten optical beams per sensor, yellow GP markers, compact
+current and gain meters, and wide jog arrow touch areas. FROM GP shows
+the signed difference from the active guide point in percentage points.
+Example: S2 54% against GP 50% shows +4 pp. Red is reserved for faults.
+
+Touching the new controls uses the same actions as before. Guides,
+gain auto-save, ADC, alarms, calibration, and saved Wi-Fi are unchanged.
+Tests exercised Manual, Auto single and dual selection, fault display
+and clearing, persistence, and OTA. Actual LCD/gesture test still pending.
+
+Manual (hold the button) -> Settings -> Display:
+- Dark and Light high-contrast themes, saved immediately.
+- Software image brightness 60–100% in 10% steps, saved immediately.
+  The practice-board schematic connects LCD LED pin 8 to VCC, not an
+  ESP32 output. This adjusts pixel intensity, not LED backlight power.
+- OTA retains fixed contrast for the QR screen. No other settings reset.

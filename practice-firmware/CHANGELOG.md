@@ -2,6 +2,10 @@
 
 Reconstructed in order from the saved source archives; dates and hashes are not the original development history. Release tags identify the recovered snapshots.
 
+## 1.3.1 — Add high-contrast themes and refresh the main screen
+
+Adds signed FROM GP, clearer labels, larger hit zones, saved light/dark themes and software image brightness.
+
 ## 1.3.0 — Remember the OTA Wi-Fi network
 
 Stores unique board-generated Wi-Fi credentials so the phone can reconnect without re-entering them.

@@ -1,8 +1,11 @@
 #include "BenchSettings.h"
 #include "LCD.h"
 #include "UiIcons.h"
+#include "DisplayPrefs.h"
 #include <Preferences.h>
 #include <cstdio>
+
+namespace visual { Prefs prefs; }
 
 namespace BenchSettings {
 using namespace bench;
@@ -16,6 +19,9 @@ int row = 0, pendingLimit = 0, editProfile=0, materialSensor=0, pendingTarget=20
 uint32_t lastUpdate = 0;
 int shown[4] = {-1,-1,-1,-1};
 constexpr Rect sensorMenu{6,75,68,68}, guideMenu{86,75,68,68};
+constexpr Rect displayMenu{8,194,99,36};
+constexpr Rect darkKey{8,55,145,38}, lightKey{165,55,147,38};
+constexpr Rect dimKey{8,117,69,38}, brightKey{243,117,69,38};
 constexpr Rect teachMenu{166,75,68,68}, currentMenu{246,75,68,68}, menuBack{213,194,99,36};
 constexpr Rect profileButtons[3]={{8,32,96,31},{112,32,96,31},{216,32,96,31}};
 constexpr Rect captureClear{8,104,145,38}, captureCovered{165,104,147,38};
@@ -26,7 +32,8 @@ constexpr Rect saveKey{8,199,86,32}, clearKey{101,199,132,32};
 const uint8_t gpio[] = {32,33,35,25};
 const char* names[] = {"S1","S2","NAMUR","CURRENT"};
 
-void label(TFT_eSPI& t, int x, int y, const char* str, uint16_t ink=TFT_WHITE, uint16_t bg=TFT_BLACK) {
+void label(TFT_eSPI& t, int x, int y, const char* str,
+           uint16_t ink=visual::white(), uint16_t bg=visual::bg()) {
   t.setTextFont(2);
   t.setTextSize(1);
   t.setTextDatum(TL_DATUM);
@@ -34,11 +41,12 @@ void label(TFT_eSPI& t, int x, int y, const char* str, uint16_t ink=TFT_WHITE, u
   t.drawString(str,x,y,2);
 }
 void button(TFT_eSPI& t, Rect r, const char* str) {
-  t.fillRoundRect(r.x,r.y,r.w,r.h,4,TFT_CYAN);
+  t.fillRoundRect(r.x,r.y,r.w,r.h,4,visual::button());
+  t.drawRoundRect(r.x,r.y,r.w,r.h,4,visual::outline());
   t.setTextFont(2);
   t.setTextSize(1);
   t.setTextDatum(MC_DATUM);
-  t.setTextColor(TFT_BLACK,TFT_CYAN);
+  t.setTextColor(visual::white(),visual::button());
   t.drawString(str,r.x+r.w/2,r.y+r.h/2,2);
   t.setTextDatum(TL_DATUM);
 }
@@ -47,13 +55,13 @@ bool tileHit(Rect r,int x,int y) {
   return Rect{r.x,r.y,r.w,r.h+captionSpace}.hit(x,y);
 }
 void tile(TFT_eSPI& t, Rect r, ui::Icon icon, const char* first, const char* second=nullptr) {
-  t.fillRect(r.x,r.y,r.w,r.h,TFT_CYAN);
-  t.fillRect(r.x+2,r.y+2,r.w-4,r.h-4,TFT_WHITE);
-  ui::drawIcon(t,icon,r.x+(r.w-48)/2,r.y+(r.h-48)/2,2,TFT_BLACK,TFT_WHITE);
+  t.fillRect(r.x,r.y,r.w,r.h,visual::cyan());
+  t.fillRect(r.x+2,r.y+2,r.w-4,r.h-4,visual::panel());
+  ui::drawIcon(t,icon,r.x+(r.w-48)/2,r.y+(r.h-48)/2,2,visual::white(),visual::panel());
   t.setTextFont(2); // clear any inherited GFX font before measuring/drawing
   t.setTextSize(1);
   t.setTextDatum(MC_DATUM);
-  t.setTextColor(TFT_WHITE,TFT_BLACK);
+  t.setTextColor(visual::white(),visual::bg());
   auto line=[&](const char* text,int y) {
     // Each line gets a separate measured, centred box under its own icon.
     const int font=t.textWidth(text,2)<=r.w-4 ? 2 : 1;
@@ -64,8 +72,8 @@ void tile(TFT_eSPI& t, Rect r, ui::Icon icon, const char* first, const char* sec
   t.setTextDatum(TL_DATUM);
 }
 int rowY(int i) { return 51+i*26; }
-void message(TFT_eSPI& t,const char* s,uint16_t ink=TFT_YELLOW) {
-  t.fillRect(8,172,304,23,TFT_BLACK);
+void message(TFT_eSPI& t,const char* s,uint16_t ink=visual::marker()) {
+  t.fillRect(8,172,304,23,visual::bg());
   label(t,10,174,s,ink);
 }
 bool persist(const Config& next) {
@@ -82,29 +90,41 @@ int profileReading(const int raw[4]) {
   return guideReading(guide,editProfile+1,raw,config.sensor[0].scale(raw[0]),config.sensor[1].scale(raw[1]));
 }
 void draw(TFT_eSPI& t, const int raw[4]) {
-  t.fillScreen(TFT_BLACK);
+  t.fillScreen(visual::bg());
   for (int& s : shown) s=-1;
   if (screen==Menu) {
-    label(t,12,12,"Manual settings",TFT_YELLOW);
+    label(t,12,12,"Manual settings",visual::marker());
     label(t,12,35,"PWM is off while in Settings.");
     tile(t,sensorMenu,ui::Icon::Sensor,"Sensors");
     tile(t,guideMenu,ui::Icon::Centre,"Guide","point");
     tile(t,teachMenu,ui::Icon::Auto,"Material","teach");
     tile(t,currentMenu,ui::Icon::Current,"Max","current");
+    button(t,displayMenu,"DISPLAY");
     button(t,menuBack,"BACK");
+  } else if (screen==DisplaySetup) {
+    label(t,10,9,"DISPLAY SETTINGS",visual::marker());
+    label(t,10,34,"High contrast theme");
+    button(t,darkKey,visual::prefs.light?"Dark":"[ Dark ]");
+    button(t,lightKey,visual::prefs.light?"[ Light ]":"Light");
+    label(t,10,99,"Image brightness (software)");
+    button(t,dimKey,"- 10");button(t,brightKey,"+ 10");
+    char val[16];snprintf(val,sizeof val,"%u%%",unsigned(visual::prefs.level));
+    label(t,145,129,val,visual::cyan());
+    label(t,10,167,"LCD backlight is fixed on this board.");
+    button(t,backKey,"BACK");
   } else if (screen==GuidePoint) {
-    label(t,10,7,"GUIDE POINT  (PWM OFF)",TFT_YELLOW);
+    label(t,10,7,"GUIDE POINT  (PWM OFF)",visual::marker());
     button(t,profileButtons[0],editProfile==0?"[ S1 ]":"S1");
     button(t,profileButtons[1],editProfile==1?"[ S2 ]":"S2");
     button(t,profileButtons[2],editProfile==2?"[ S1+S2 ]":"S1+S2");
     button(t,minusKey,"- 1%");button(t,plusKey,"+ 1%");
     char buf[45];
     snprintf(buf,sizeof buf,"Target %d%%",adcPercent(pendingTarget));
-    label(t,109,97,buf,TFT_CYAN);
+    label(t,109,97,buf,visual::cyan());
     message(t,"Tap Teach, then Save.");
     button(t,saveKey,"SAVE");button(t,teachPoint,"TEACH");button(t,backKey,"BACK");
   } else if (screen==MaterialSetup) {
-    label(t,10,7,"MATERIAL TEACH  (PWM OFF)",TFT_YELLOW);
+    label(t,10,7,"MATERIAL TEACH  (PWM OFF)",visual::marker());
     button(t,profileButtons[0],materialSensor==0?"[ S1 ]":"S1");
     button(t,profileButtons[1],materialSensor==1?"[ S2 ]":"S2");
     button(t,captureClear,"1. CAPTURE CLEAR");button(t,captureCovered,"2. COVERED + SAVE");
@@ -115,14 +135,14 @@ void draw(TFT_eSPI& t, const int raw[4]) {
     message(t,capturedClear<0?"Clear beam, or turn pot to one end.":"Cover beam, or turn pot to other end.");
     button(t,saveKey,"RESET");button(t,backKey,"BACK");
   } else if (screen==Sensors) {
-    label(t,10,6,"ADC / SENSOR SETUP  (PWM OFF)",TFT_YELLOW);
+    label(t,10,6,"ADC / SENSOR SETUP  (PWM OFF)",visual::marker());
     label(t,10,30,"INPUT / PIN"); label(t,135,30,"RAW"); label(t,221,30,"MIN / MAX");
     for (int i=0;i<4;++i) {
       int y=rowY(i);
       char buf[32];
-      t.fillRect(8,y,118,22,TFT_DARKGREY);
+      t.fillRect(8,y,118,22,visual::button());
       snprintf(buf,sizeof buf,"%s  GPIO%d",names[i],gpio[i]);
-      label(t,11,y+3,buf,i==row?TFT_YELLOW:TFT_WHITE,TFT_DARKGREY);
+      label(t,11,y+3,buf,i==row?visual::marker():visual::white(),visual::button());
       if (i<3) snprintf(buf,sizeof buf,"%4u / %4u",unsigned(config.sensor[i].lo),unsigned(config.sensor[i].hi));
       else snprintf(buf,sizeof buf,"SIM ONLY");
       label(t,220,y+3,buf);
@@ -131,14 +151,14 @@ void draw(TFT_eSPI& t, const int raw[4]) {
     button(t,minKey,"SET MIN"); button(t,maxKey,"SET MAX");
     button(t,resetKey,"RESET"); button(t,backKey,"BACK");
   } else if (screen==Limit) {
-    label(t,10,8,"MAX CURRENT (SIMULATED)",TFT_YELLOW);
+    label(t,10,8,"MAX CURRENT (SIMULATED)",visual::marker());
     label(t,10,30,"Bench simulation. No motor protection.");
     label(t,10,53,"Limit as % of the CURRENT pot:");
     button(t,minusKey,"- 5"); button(t,plusKey,"+ 5");
     char buf[26];
     if (pendingLimit) snprintf(buf,sizeof buf,"%d%%",pendingLimit);
     else snprintf(buf,sizeof buf,"OFF");
-    label(t,143,95,buf,TFT_CYAN);
+    label(t,143,95,buf,visual::cyan());
     message(t,trip.latched?"TRIPPED: lower pot, then CLEAR":"PWM is off while in Settings");
     button(t,saveKey,"SAVE"); button(t,clearKey,"CLEAR TRIP"); button(t,backKey,"BACK");
   }
@@ -156,6 +176,10 @@ void load() {
       candidate.valid()) config=candidate;
   if (prefs.getBytesLength("guide-v1")==sizeof g &&
       prefs.getBytes("guide-v1",&g,sizeof g)==sizeof g && g.valid()) guide=g;
+  visual::Prefs display;
+  if(prefs.getBytesLength("display-v1")==sizeof display &&
+     prefs.getBytes("display-v1",&display,sizeof display)==sizeof display && display.valid())
+    visual::prefs=display;
   uint16_t c;
   if(prefs.getBytesLength("centre-gain")==sizeof c &&
      prefs.getBytes("centre-gain",&c,sizeof c)==sizeof c && c<=gainMax) centreGain=c;
@@ -183,7 +207,23 @@ void tap(TFT_eSPI& t, int x, int y, const int raw[4]) {
     else if (tileHit(currentMenu,x,y)) {screen=Limit; pendingLimit=config.limit;}
     else if (tileHit(guideMenu,x,y)) {screen=GuidePoint; pendingTarget=guide.profiles[editProfile].target;}
     else if (tileHit(teachMenu,x,y)) {screen=MaterialSetup; capturedClear=-1;}
+    else if (displayMenu.hit(x,y)) screen=DisplaySetup;
     else return;
+    draw(t,raw);
+  } else if (screen==DisplaySetup) {
+    if(backKey.hit(x,y)){screen=Menu;draw(t,raw);return;}
+    auto next=visual::prefs;
+    if(darkKey.hit(x,y))next.light=0;
+    else if(lightKey.hit(x,y))next.light=1;
+    else if(dimKey.hit(x,y))next.level=clamp(next.level-10,60,100);
+    else if(brightKey.hit(x,y))next.level=clamp(next.level+10,60,100);
+    else return;
+    if(next.light==visual::prefs.light&&next.level==visual::prefs.level)return;
+    Preferences store;
+    if(!store.begin("wg-bench-cfg",false)||store.putBytes("display-v1",&next,sizeof next)!=sizeof next){
+      message(t,"Display settings not saved",visual::fault());return;
+    }
+    visual::prefs=next;
     draw(t,raw);
   } else if (screen==GuidePoint) {
     if (backKey.hit(x,y)) {screen=Menu;draw(t,raw);return;}
@@ -195,13 +235,13 @@ void tap(TFT_eSPI& t, int x, int y, const int raw[4]) {
       draw(t,raw);
     } else if (teachPoint.hit(x,y)) {
       if(guideMissing(guide,editProfile+1,raw)){
-        message(t,"Move the edge back into range.",TFT_RED);return;
+        message(t,"Move the edge back into range.",visual::fault());return;
       }
       pendingTarget=profileReading(raw);draw(t,raw);message(t,"Captured. Tap SAVE to keep it.");
     } else if(saveKey.hit(x,y)) {
       GuideConfig next=guide;next.profiles[editProfile].target=pendingTarget;
-      if(!persistGuide(next)){message(t,"Not saved; settings unchanged",TFT_RED);return;}
-      guide=next;draw(t,raw);message(t,"Guide point saved",TFT_GREEN);
+      if(!persistGuide(next)){message(t,"Not saved; settings unchanged",visual::fault());return;}
+      guide=next;draw(t,raw);message(t,"Guide point saved",visual::cyan());
     }
   } else if(screen==MaterialSetup) {
     if (backKey.hit(x,y)) {screen=Menu;draw(t,raw);return;}
@@ -215,14 +255,14 @@ void tap(TFT_eSPI& t, int x, int y, const int raw[4]) {
     GuideConfig next=guide;
     if(reset) next.material[materialSensor]=bench::Material{};
     else {
-      if(capturedClear<0){message(t,"Capture CLEAR first",TFT_RED);return;}
+      if(capturedClear<0){message(t,"Capture CLEAR first",visual::fault());return;}
       auto& m=next.material[materialSensor];
       m.clear=capturedClear;m.covered=value;
-      if(!m.ready()){message(t,"Too little change: need 128 counts.",TFT_RED);return;}
+      if(!m.ready()){message(t,"Too little change: need 128 counts.",visual::fault());return;}
     }
-    if(!persistGuide(next)){message(t,"Not saved; settings unchanged",TFT_RED);return;}
+    if(!persistGuide(next)){message(t,"Not saved; settings unchanged",visual::fault());return;}
     guide=next;capturedClear=-1;
-    draw(t,raw);message(t,reset?"Material setup reset":"Saved. Edge-loss alarm armed.",TFT_GREEN);
+    draw(t,raw);message(t,reset?"Material setup reset":"Saved. Edge-loss alarm armed.",visual::cyan());
   } else if (screen==Sensors) {
     if (backKey.hit(x,y)) {screen=Menu;draw(t,raw);return;}
     for (int i=0;i<3;++i)
@@ -234,19 +274,19 @@ void tap(TFT_eSPI& t, int x, int y, const int raw[4]) {
     else if (!next.sensor[row].capture(hi,raw[row])) {
       message(t,"Rejected: min/max too close or reversed");return;
     }
-    if (!persist(next)) {message(t,"Not saved; settings unchanged",TFT_RED);return;}
-    config=next;draw(t,raw);message(t,reset?"Range reset":"Sensor range saved",TFT_GREEN);
+    if (!persist(next)) {message(t,"Not saved; settings unchanged",visual::fault());return;}
+    config=next;draw(t,raw);message(t,reset?"Range reset":"Sensor range saved",visual::cyan());
   } else if (screen==Limit) {
     if (backKey.hit(x,y)) {screen=Menu;draw(t,raw);return;}
     if (minusKey.hit(x,y) || plusKey.hit(x,y)) {
       pendingLimit=clamp(pendingLimit+(plusKey.hit(x,y)?5:-5),0,100);draw(t,raw);
     } else if (saveKey.hit(x,y)) {
       Config next=config;next.limit=pendingLimit;
-      if (!persist(next)) {message(t,"Not saved; settings unchanged",TFT_RED);return;}
-      config=next;draw(t,raw);message(t,"Current limit saved",TFT_GREEN);
+      if (!persist(next)) {message(t,"Not saved; settings unchanged",visual::fault());return;}
+      config=next;draw(t,raw);message(t,"Current limit saved",visual::cyan());
     } else if (clearKey.hit(x,y)) {
-      if (trip.clear(config,raw[3])) {draw(t,raw);message(t,"Trip cleared",TFT_GREEN);}
-      else message(t,"Lower CURRENT pot before clearing",TFT_RED);
+      if (trip.clear(config,raw[3])) {draw(t,raw);message(t,"Trip cleared",visual::cyan());}
+      else message(t,"Lower CURRENT pot before clearing",visual::fault());
     }
   }
 }
@@ -258,29 +298,29 @@ void live(TFT_eSPI& t,const int raw[4]) {
     if(value==shown[0])return;
     shown[0]=value;
     char buf[52];
-    t.fillRect(8,66,304,17,TFT_BLACK);
+    t.fillRect(8,66,304,17,visual::bg());
     if(screen==GuidePoint)
       snprintf(buf,sizeof buf,"Live %d%%   Saved gain %u",adcPercent(value),unsigned(guide.profiles[editProfile].gain));
     else if(capturedClear>=0)
       snprintf(buf,sizeof buf,"Live raw %d   captured clear %d",value,capturedClear);
     else snprintf(buf,sizeof buf,"Live raw %d / 4095",value);
-    label(t,10,66,buf,TFT_CYAN);
+    label(t,10,66,buf,visual::cyan());
   } else if (screen==Sensors) {
     for (int i=0;i<4;++i) {
       if(raw[i]==shown[i]) continue;
       shown[i]=raw[i];
       char buf[12];snprintf(buf,sizeof buf,"%4d",raw[i]);
-      t.fillRect(134,rowY(i),70,22,TFT_BLACK);
-      label(t,137,rowY(i)+3,buf,TFT_CYAN);
+      t.fillRect(134,rowY(i),70,22,visual::bg());
+      label(t,137,rowY(i)+3,buf,visual::cyan());
     }
   } else if (screen==Limit && raw[3]!=shown[3]) {
     shown[3]=raw[3];
     char buf[45];
     snprintf(buf,sizeof buf,"CURRENT raw %d / 4095   (%d%%)",raw[3],adcPercent(raw[3]));
-    t.fillRect(8,137,304,23,TFT_BLACK);
-    label(t,10,139,buf,TFT_CYAN);
-    t.fillRect(8,155,304,16,TFT_BLACK);
-    if (trip.above(config,raw[3])) label(t,10,155,"OVER CURRENT",TFT_RED);
+    t.fillRect(8,137,304,23,visual::bg());
+    label(t,10,139,buf,visual::cyan());
+    t.fillRect(8,155,304,16,visual::bg());
+    if (trip.above(config,raw[3])) label(t,10,155,"OVER CURRENT",visual::fault());
   }
 }
 }

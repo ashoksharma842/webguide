@@ -5,7 +5,7 @@
 #include <map>
 #include <utility>
 enum Key {S1Key,S2Key,AutoKey,ManualKey,CentreKey,SourceKey,LeftKey,RightKey,KeyCount};
-enum {TFT_BLACK,TFT_CYAN,TFT_RED,TFT_DARKGREY,TFT_GREEN,TFT_YELLOW,TFT_WHITE,TFT_SILVER,TL_DATUM,MC_DATUM};
+enum {TFT_BLACK,TFT_CYAN,TFT_RED,TFT_DARKGREY,TFT_GREEN,TFT_YELLOW,TFT_WHITE,TFT_SILVER,TL_DATUM,MC_DATUM,MR_DATUM};
 extern int FreeMono9pt7b, touchX, touchY;
 struct TFT_eSPI_Button {
  int id;
@@ -22,13 +22,14 @@ struct TFT_eSPI {
  void startWrite(){}
  void endWrite(){}
  void fillRect(int x,int y,int w,int h,int color){
-  if(y==102 && h==53)beams[x<150?0:1]=0;
-  if(y==105 && h==29 && w==2){
-    assert(color==TFT_CYAN||color==TFT_SILVER);
-    int side=x<150?0:1, first=side?193:61;
-    assert(x>=first&&x<=first+63&&(x-first)%7==0);
+  if(y==92 && h==58)beams[x<150?0:1]=0;
+  if(y==100 && h==23 && w==2){
+    assert(color!=TFT_BLACK);
+    int side=x<150?0:1, first=side?186:59;
+    assert(x>=first&&x<=first+72&&(x-first)%8==0);
     ++beams[side];
   }
+  pixel(x,y);pixel(x+w-1,y+h-1);
   for(auto i=text.begin();i!=text.end();){
    auto p=i->first;
    if(p.first>=x && p.first<x+w && p.second>=y && p.second<y+h) i=text.erase(i);
@@ -37,6 +38,7 @@ struct TFT_eSPI {
  }
  void pixel(int x,int y){assert(x>=0&&x<320&&y>=0&&y<240);}
  void fillRoundRect(int x,int y,int w,int h,int,int){pixel(x,y);pixel(x+w-1,y+h-1);}
+ void drawRoundRect(int x,int y,int w,int h,int,int){pixel(x,y);pixel(x+w-1,y+h-1);}
  void drawLine(int x,int y,int x2,int y2,int){pixel(x,y);pixel(x2,y2);}
  void drawCircle(int x,int y,int r,int){pixel(x-r,y-r);pixel(x+r,y+r);}
  void fillTriangle(int x,int y,int x2,int y2,int x3,int y3,int){pixel(x,y);pixel(x2,y2);pixel(x3,y3);}
@@ -56,9 +58,9 @@ struct TFT_eSPI {
  void setTextSize(int){}
  void drawString(const char* s,int x,int y,int font){
    const int w=textWidth(s,font);
-   const int l=datum==MC_DATUM?x-w/2:x;
+   const int l=datum==MC_DATUM?x-w/2:datum==MR_DATUM?x-w:x;
    assert(l>=0&&l+w<=320);
-   if(datum==MC_DATUM&&y>=152&&y<=173){
+   if(datum==MC_DATUM&&(x==40||x==120||x==200||x==280)&&y>=152&&y<=173){
      const int center=x;
      assert(!freeFont&&font==2&&w<=64&&l>=center-34&&l+w<=center+34);
    }

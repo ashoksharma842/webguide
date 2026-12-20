@@ -53,7 +53,7 @@ constexpr uint32_t settingsHoldMs = 1000;
 
 class TFT_eSPI;
 namespace BenchSettings {
-enum Screen { Main, Menu, Sensors, Limit, GuidePoint, MaterialSetup };
+enum Screen { Main, Menu, Sensors, Limit, GuidePoint, MaterialSetup, DisplaySetup };
 extern Screen screen;
 extern bench::Config config;
 extern bench::GuideConfig guide;
