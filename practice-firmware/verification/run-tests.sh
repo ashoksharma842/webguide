@@ -8,3 +8,8 @@ g++ -Wall -Wextra -Werror -std=c++11 verification/control_test.cpp -o "$tmp/cont
 cp WebGuidePractice/WebGuidePractice.ino "$tmp/sketch.h"
 g++ -Wall -Wextra -Werror -std=c++11 -I "$tmp" -I verification/mock -I WebGuidePractice verification/mock/sketch_test.cpp -o "$tmp/sketch"
 "$tmp/sketch"
+"$tmp/sketch" ota
+if [ "$#" -ge 1 ]; then
+    g++ -Wall -Wextra -Werror -std=c++11 verification/image_test.cpp -o "$tmp/image"
+    "$tmp/image" "$1"
+fi

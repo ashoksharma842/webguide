@@ -1,7 +1,8 @@
-Arduino target: esp32:esp32:esp32 (ESP32 Dev Module)
-Espressif Arduino core: 3.3.7
-Full sketch: compiled successfully.
-Flash: 343515 bytes out of 1310720. Global RAM: 23184 out of 327680.
-Control math and drive sequencer: 1245914 assertions passed.
-Full sketch integration replay with simulated inputs: passed.
-Physical board, LCD, touch controller and oscilloscope not tested.
+Arduino target: esp32:esp32:esp32:PartitionScheme=default (ESP32 Dev Module, 4 MB).
+Espressif Arduino core 3.3.7: full sketch compiled. Program: 1000803 bytes.
+Standalone application image: 1000944 bytes, fits each 1310720-byte OTA slot.
+esptool 5.1.0 image-info: verified ESP32 chip ID, footer checksum and validation hash.
+Desktop regression: control math, sketch input/output replay, OTA-mode output
+inhibition, image type and size checks. Updater page JavaScript passed node --check.
+Physical board, Wi-Fi, Safari/Chrome transfer to the board, and flash reboot were
+not tested on hardware.

@@ -4,6 +4,7 @@
 #include <esp_arduino_version.h>
 #include "LCD.h"
 #include "Control.h"
+#include "BenchOTA.h"
 
 using namespace bench;
 TFT_eSPI tft;
@@ -29,6 +30,7 @@ PhysicalKey physical[] = {
 Mode mode = Manual;
 Source source = NamurPot;
 int selected = 1, gain = 1; // original start value; arrows adjust by one
+bool otaMode = false;
 bool pwmOK = false, touchLocked = true, idleStarted = false;
 int heldKey = -1, drawnHeld = -2;
 uint32_t idleSince = 0;
@@ -192,11 +194,14 @@ void setup() {
     k.raw = k.stable = digitalRead(k.pin) == LOW; // ignore keys held at startup
   }
   Serial.begin(115200);
-  Serial.println("WebGuidePractice 1.1.0 | USB bench | keep H1 unplugged | WiFi off");
+  Serial.println("WebGuidePractice " WG_VERSION " | USB bench | keep H1 unplugged");
   if (!pwmOK) Serial.println("PWM setup failed: outputs disabled");
   analogReadResolution(12);
   tft.init();
   tft.setRotation(1);
+  // The physical Centre key is GPIO17 (not a boot-strapping pin).
+  otaMode = physical[2].stable; // sampled before the TFT starts
+  if (otaMode) { BenchOTA::start(tft); return; }
   touch_calibrate(digitalRead(16) == LOW);
   tft.fillScreen(TFT_BLACK);
   tft.setFreeFont(&FreeMono9pt7b);
@@ -204,10 +209,11 @@ void setup() {
   drawButtons(keys);
   textAt(2, 0, 40, 15, TFT_WHITE, "CUR");
   textAt(274, 0, 46, 15, TFT_WHITE, "GAIN");
-  textAt(102, 226, 136, 14, pwmOK ? TFT_WHITE : TFT_RED, pwmOK ? "USB BENCH" : "PWM ERROR");
+  textAt(81, 226, 174, 14, pwmOK ? TFT_WHITE : TFT_RED, pwmOK ? "USB BENCH " WG_VERSION : "PWM ERROR");
 }
 
 void loop() {
+  if (otaMode) { BenchOTA::run(); return; }
   readKeys();
   int a = analogRead(sensor1), b = analogRead(sensor2), n = analogRead(nmr), c = analogRead(current);
   int edge = selected == 1 ? a : b;
