@@ -31,7 +31,13 @@ PhysicalKey physical[] = {
 };
 Mode mode = Manual;
 Source source = NamurPot;
-int selected = 1, gain = 1; // original start value; arrows adjust by one
+int selected = 1, centreGain = 1;
+EdgeAlarm edgeAlarm;
+bool guideSaveFailed = false;
+bool saveAttempted = false;
+int activeGain() {
+  return mode==Centre ? centreGain : BenchSettings::guide.profiles[indexFor(selected)].gain;
+}
 bool otaMode = false;
 bool pwmOK = false, touchLocked = true, idleStarted = false;
 int heldKey = -1, drawnHeld = -2;
@@ -79,7 +85,7 @@ void textAt(int x, int y, int w, int h, uint16_t ink, const char* str) {
   tft.setTextColor(ink, TFT_BLACK);
   tft.drawString(str, x, y, 1);
 }
-void drawBars(int a, int b, int centre, int ampsRaw) {
+void drawBars(int a, int b, int measured, int centre, int ampsRaw) {
   static int prevEdge = -1, prevSelection = -1, prevCentre = -2, prevCur = -1, prevGain = -1;
   static int prevS1 = -1, prevS2 = -1;
   static unsigned previousEpoch = 0;
@@ -90,22 +96,27 @@ void drawBars(int a, int b, int centre, int ampsRaw) {
   }
   char buf[20];
   const int s1Pct = percent(a), s2Pct = percent(b);
-  const int p = selected == 1 ? s1Pct : s2Pct, c = percent(ampsRaw);
+  const int p = percent(measured), c = percent(ampsRaw);
+  const int gain=activeGain();
   if (s1Pct != prevS1 || selected != prevSelection) {
     snprintf(buf, sizeof buf, "%d%%", s1Pct);
-    textAt(76, 90, 38, 16, selected == 1 ? TFT_CYAN : TFT_WHITE, buf);
+    textAt(76, 90, 38, 16, selected != 2 ? TFT_CYAN : TFT_WHITE, buf);
     prevS1 = s1Pct;
   }
   if (s2Pct != prevS2 || selected != prevSelection) {
     snprintf(buf, sizeof buf, "%d%%", s2Pct);
-    textAt(198, 90, 42, 16, selected == 2 ? TFT_CYAN : TFT_WHITE, buf);
+    textAt(198, 90, 42, 16, selected != 1 ? TFT_CYAN : TFT_WHITE, buf);
     prevS2 = s2Pct;
   }
   int f = centre < 0 ? -1 : percent(centre);
   if (p != prevEdge || selected != prevSelection) {
     int len = width_per100(25) * p / 100;
     tft.fillRect(width_per100(21), height_per75(36), width_per100(60), 6, TFT_BLACK);
-    if (len) {
+    if (selected == 3) {
+      const int bx=160+(p-50)*2;
+      tft.fillRect(159,height_per75(36),2,6,TFT_WHITE);
+      tft.fillRect(bx-1,height_per75(36),3,6,TFT_RED);
+    } else if (len) {
       int x = selected == 1 ? width_per100(46) - len : width_per100(56);
       tft.fillRect(x, height_per75(36), len, 6, TFT_RED);
     }
@@ -160,11 +171,20 @@ void openManualSettings() {
 void setMode(Mode next) {
   if (mode == next) return;
   mode = next;
+  edgeAlarm.pending=false;
+  if(next==Manual) {edgeAlarm.reset(); saveAttempted=false;}
   touchManualHold = physicalManualHold = false;
   touchLocked = true;
   idleStarted = false;
   heldKey = -1;
   writeDrive(sequencer.step(0, millis()));
+}
+void changeGain(int delta) {
+  if(mode==Centre) { centreGain=clamp(centreGain+delta,0,gainMax);return; }
+  if(mode!=Auto)return;
+  auto& p=BenchSettings::guide.profiles[indexFor(selected)];
+  int next=clamp(p.gain+delta,0,gainMax);
+  if(next!=p.gain){p.gain=next;BenchSettings::guideDirty=true;}
 }
 void action(Key k) {
   switch (k) {
@@ -173,11 +193,12 @@ void action(Key k) {
     case CentreKey: setMode(Centre); break;
     case S1Key: selected = 1; break;
     case S2Key: selected = 2; break;
+    case DualKey: selected = 3; break;
     case SourceKey:
       if (mode == Centre) source = source == NamurPot ? PositionUnavailable : NamurPot;
       break;
-    case LeftKey: if (mode != Manual) gain = clamp(gain - 1, 0, gainMax); break;
-    case RightKey: if (mode != Manual) gain = clamp(gain + 1, 0, gainMax); break;
+    case LeftKey: changeGain(-1); break;
+    case RightKey: changeGain(1); break;
     default: break;
   }
 }
@@ -306,21 +327,35 @@ void loop() {
     return;
   }
   const auto& cfg = BenchSettings::config;
+  const auto& guide = BenchSettings::guide;
+  const auto& profile = guide.profiles[indexFor(selected)];
   int a = cfg.sensor[0].scale(rawAdc[0]), b = cfg.sensor[1].scale(rawAdc[1]);
   int n = cfg.sensor[2].scale(rawAdc[2]), c = rawAdc[3];
-  int edge = selected == 1 ? a : b;
+  int edge = guideReading(guide,selected,rawAdc,a,b);
+  if(guide.material[0].ready()) a=guide.material[0].coverage(rawAdc[0]);
+  if(guide.material[1].ready()) b=guide.material[1].coverage(rawAdc[1]);
   int jog = heldKey == LeftKey ? -1 : heldKey == RightKey ? 1 : 0;
-  int req = demand(mode, edge, n, source, gain, jog);
+  if(mode==Manual && BenchSettings::guideDirty && !saveAttempted && !touchLocked && !jog && !commanded.duty){
+    saveAttempted=true;
+    guideSaveFailed=!BenchSettings::saveGuide();
+  }
+  if(!BenchSettings::guideDirty) guideSaveFailed=false;
+  int req=demand(mode,edge,n,source,activeGain(),jog);
+  if(mode==Auto) req=edgeAlarm.gate(guideMissing(guide,selected,rawAdc),
+                                   guideRequest(profile,edge),millis());
+  else if(edgeAlarm.latched) req=0; // Only Manual acknowledges the edge alarm.
+
   req = BenchSettings::trip.gate(cfg, c, req);
   writeDrive(sequencer.step(req, millis()));
 
-  static bool wasTripped = false;
-  const bool tripped = BenchSettings::trip.latched;
-  if (showHomeStatus || wasTripped != tripped) {
-    textAt(10, 230, 160, 10, !pwmOK || tripped ? TFT_RED : TFT_WHITE,
-           !pwmOK ? "PWM ERROR" : tripped ? "OVER CURRENT" : "USB BENCH " WG_VERSION);
-    wasTripped = tripped;
-    showHomeStatus = false;
+  static int lastAlarm = -1;
+  const int alarm = !pwmOK ? 1 : BenchSettings::trip.latched ? 2 :
+      edgeAlarm.latched ? 3 : guideSaveFailed ? 4 : 0;
+  if (showHomeStatus || lastAlarm != alarm) {
+    static const char* labels[]={"USB BENCH " WG_VERSION,"PWM ERROR","OVER CURRENT","EDGE LOST","GAIN NOT SAVED"};
+    textAt(10,230,160,10,alarm ? TFT_RED : TFT_WHITE,labels[alarm]);
+    lastAlarm=alarm;
+    showHomeStatus=false;
   }
   static int lastMode = -1, lastSelected = -1, lastSource = -1;
   static unsigned lastEpoch = 0;
@@ -330,11 +365,20 @@ void loop() {
     drawMode(AutoKey, mode == Auto);
     drawMode(ManualKey, mode == Manual);
     drawMode(CentreKey, mode == Centre);
-    textAt(183,230,133,10,TFT_WHITE,mode==Manual ? "HOLD HAND: SETTINGS" : "");
+  }
+  static bool lastDirty=false;
+  if(freshlyDrawn || lastMode!=mode || lastDirty!=BenchSettings::guideDirty) {
+    textAt(183,230,133,10,TFT_WHITE,mode==Manual?"HOLD HAND: SETTINGS":
+           mode==Auto&&BenchSettings::guideDirty?"MANUAL TO SAVE GAIN":"");
+    lastDirty=BenchSettings::guideDirty;
   }
   if (freshlyDrawn || lastSelected != selected) {
-    displaySensor(1, selected == 1 ? TFT_CYAN : TFT_SILVER);
-    displaySensor(2, selected == 2 ? TFT_CYAN : TFT_SILVER);
+    displaySensor(1, selected != 2 ? TFT_CYAN : TFT_SILVER);
+    displaySensor(2, selected != 1 ? TFT_CYAN : TFT_SILVER);
+    drawKey(DualKey,selected==3?TFT_YELLOW:TFT_CYAN,"S1+S2");
+    char label[24];
+    snprintf(label,sizeof label,"GP %d%%",percent(profile.target));
+    textAt(132,136,70,12,TFT_WHITE,label);
   }
   if (freshlyDrawn || lastSource != source || lastMode != mode) {
     drawKey(SourceKey, TFT_GREEN, mode != Centre ? "F/N" : source == NamurPot ? "NMR" : "FB");
@@ -348,13 +392,13 @@ void loop() {
   static uint32_t lastDraw = 0, lastReport = 0;
   uint32_t now = millis();
   if (freshlyDrawn || uint32_t(now - lastDraw) >= 100) {
-    drawBars(a, b, source == NamurPot ? n : -1, c);
+    drawBars(a, b, edge, source == NamurPot ? n : -1, c);
     lastDraw = now;
   }
   if (uint32_t(now - lastReport) >= 300) {
-    Serial.printf("mode=%s selected=S%d S1=%d S2=%d NMR=%d CUR_SIM=%d gain=%d request=%d%% DIR=%d PWM=%d/255%s\n",
+    Serial.printf("mode=%s profile=%d S1=%d S2=%d NMR=%d CUR_SIM=%d gain=%d request=%d%% DIR=%d PWM=%d/255%s\n",
         mode == Manual ? "MAN" : mode == Auto ? "AUTO" : "CENTRE", selected, rawAdc[0], rawAdc[1], rawAdc[2], c,
-        gain, req, commanded.direction, commanded.duty,
+        activeGain(), req, commanded.direction, commanded.duty,
         mode == Centre && source == PositionUnavailable ? " FB_UNWIRED" : "");
     lastReport = now;
   }

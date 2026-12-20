@@ -2,6 +2,10 @@
 
 Reconstructed in order from the saved source archives; dates and hashes are not the original development history. Release tags identify the recovered snapshots.
 
+## 1.2.6 — Add material teaching, guide points and edge-loss alarm
+
+Adds per-profile teachable guide points, clear/covered calibration and a bench EDGE LOST trip.
+
 ## 1.2.5 — Add mode icons and hold-Manual settings
 
 Adds Auto, Manual and Centre icons; a long press in Manual opens tiled Settings. Auto arrows adjust gain.

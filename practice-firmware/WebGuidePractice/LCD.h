@@ -1,6 +1,6 @@
 #pragma once
 #include "src/TFT/TFT_eSPI.h"
-enum Key { S1Key, S2Key, AutoKey, ManualKey, CentreKey, SourceKey, LeftKey, RightKey, KeyCount };
+enum Key { S1Key, S2Key, AutoKey, ManualKey, CentreKey, SourceKey, LeftKey, RightKey, DualKey, KeyCount };
 void touch_calibrate(bool force);
 void drawButtons(TFT_eSPI_Button key[]);
 uint16_t width_per100(uint8_t v);

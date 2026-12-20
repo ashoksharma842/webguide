@@ -1,5 +1,6 @@
 #pragma once
 #include "Control.h"
+#include "Guide.h"
 
 namespace bench {
 struct SensorRange {
@@ -52,9 +53,12 @@ constexpr uint32_t settingsHoldMs = 1000;
 
 class TFT_eSPI;
 namespace BenchSettings {
-enum Screen { Main, Menu, Sensors, Limit };
+enum Screen { Main, Menu, Sensors, Limit, GuidePoint, MaterialSetup };
 extern Screen screen;
 extern bench::Config config;
+extern bench::GuideConfig guide;
+extern bool guideDirty;
+bool saveGuide();
 extern bench::CurrentTrip trip;
 void load();
 void open(TFT_eSPI& tft);

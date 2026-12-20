@@ -1,0 +1,28 @@
+WebGuidePractice 1.2.6 — classic ESP32 practice board only
+Use USB power only, H1 unplugged. No actuator, motor board, or 24 V.
+Install this app-only binary through the existing Wi-Fi QR and OTA page.
+
+Bench setup:
+1. Tap Manual, release, then hold the hand to open Settings.
+2. Material: select S1 or S2. Turn that pot to the first endpoint and
+   tap CAPTURE CLEAR. Turn it to the other endpoint and tap COVERED + SAVE.
+   Repeat for the second sensor if using both. At least 128 ADC counts of
+   separation are required. Rising or falling raw polarity works.
+3. Return pots away from the endpoints. In Guide Point, select S1, S2,
+   or S1+S2. Tap TEACH to capture the current position, or use +/- 1%.
+   Tap SAVE. Do this with the simulated web at the desired position.
+4. Back to the main screen, choose the matching sensor profile, and tap
+   Auto. S1 and S2 track one edge; S1+S2 tracks the difference in beam
+   coverage. Both increasing together produces no new correction if the
+   difference is unchanged. Centre (inward arrows) is a separate mode.
+   In Auto, Right/Left change only the active profile's gain. Return to
+   Manual and release the key to save gain before switching off.
+5. To test EDGE LOST, turn a taught sensor close to either calibrated
+   endpoint in Auto. PWM stops immediately; the error latches after
+   300 ms. Move the pot back, select Manual, then re-enter Auto.
+   Untrained inputs do not raise this alarm. This is out-of-range
+   detection, not wire-break detection or production protection.
+
+Existing QR OTA, raw ADC and min/max, and simulated OVER CURRENT retained.
+Build, image checks and simulated tests passed. Real sensors, actuator
+direction, electrical fault monitoring and production safety unverified.

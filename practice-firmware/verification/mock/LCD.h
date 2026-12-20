@@ -4,7 +4,7 @@
 #include <cassert>
 #include <map>
 #include <utility>
-enum Key {S1Key,S2Key,AutoKey,ManualKey,CentreKey,SourceKey,LeftKey,RightKey,KeyCount};
+enum Key {S1Key,S2Key,AutoKey,ManualKey,CentreKey,SourceKey,LeftKey,RightKey,DualKey,KeyCount};
 enum {TFT_BLACK,TFT_CYAN,TFT_RED,TFT_DARKGREY,TFT_GREEN,TFT_YELLOW,TFT_WHITE,TFT_SILVER,TL_DATUM,MC_DATUM};
 extern int FreeMono9pt7b, touchX, touchY;
 struct TFT_eSPI_Button {

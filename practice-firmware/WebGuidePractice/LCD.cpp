@@ -65,6 +65,8 @@ void drawButtons(TFT_eSPI_Button key[])
   key[6].initButtonUL(&tft, width_per100(4), height_per75(61),  width_per100(19), height_per75(10), TFT_BLACK, TFT_CYAN, TFT_BLACK, "", KEY_TEXTSIZE);
   key[7].initButtonUL(&tft, width_per100(79), height_per75(61),  width_per100(19), height_per75(10), TFT_BLACK, TFT_CYAN, TFT_BLACK, "", KEY_TEXTSIZE);
 
+  key[DualKey].initButtonUL(&tft, 133, 65, 58, 22, TFT_BLACK, TFT_CYAN, TFT_BLACK, "", KEY_TEXTSIZE);
+
   key[0].setLabelDatum(-10, 0, ML_DATUM);
   key[1].setLabelDatum(-10, 0, ML_DATUM);
   key[2].setLabelDatum(-5, 0, ML_DATUM);

@@ -6,7 +6,7 @@ bool holdCentre=false;
 int pins[40],adc[40],pwmLog,adcReads,FreeMono9pt7b,touchX=-1,touchY=0;
 SerialStub Serial;
 unsigned BenchOTA::started=0,BenchOTA::calls=0;
-std::vector<unsigned char> Preferences::saved;
+std::map<std::string,std::vector<unsigned char>> Preferences::saved;
 bool Preferences::fail=false;
 void waitTime(unsigned ms){const auto start=millis();while(millis()-start<ms)loop();}
 void tap(int x,int y){touchX=-1;waitTime(100);touchX=x;touchY=y;waitTime(8);}
@@ -40,10 +40,10 @@ int main(int argc,char**){
  assert(BenchSettings::config.sensor[0].hi==3600);
  tap(45,80);adc[33]=800;Preferences::fail=true;tap(34,212);
  assert(BenchSettings::config.sensor[1].lo==0);Preferences::fail=false;
- tap(275,210);tap(150,125);assert(BenchSettings::screen==BenchSettings::Limit);
+ tap(275,210);tap(280,110);assert(BenchSettings::screen==BenchSettings::Limit);
  for(int i=0;i<10;++i)tap(270,104);
  tap(50,210);assert(BenchSettings::config.limit==50);
- tap(275,210);tap(265,122);assert(BenchSettings::screen==BenchSettings::Main&&pwmLog==0);
+ tap(275,210);tap(265,210);assert(BenchSettings::screen==BenchSettings::Main&&pwmLog==0);
  assert(tft.at(183,230)=="HOLD HAND: SETTINGS");
  assert(tft.at(76,90)=="100%"); // calibrated readout restored after leaving settings
  adc[25]=2200;waitTime(20);assert(pwmLog==0&&BenchSettings::trip.latched);
@@ -52,22 +52,57 @@ int main(int argc,char**){
  adc[25]=1200;waitTime(20);assert(pwmLog==0&&BenchSettings::trip.latched);
  release();pins[16]=LOW;waitTime(settingsHoldMs+40);
  assert(BenchSettings::screen==BenchSettings::Menu);
- pins[16]=HIGH;waitTime(125);tap(150,125);
+ pins[16]=HIGH;waitTime(125);tap(280,110);
  adc[25]=2400;tap(150,210);assert(BenchSettings::trip.latched);
  adc[25]=1200;tap(150,210);assert(!BenchSettings::trip.latched&&pwmLog==0);
- tap(275,210);tap(265,122);assert(pwmLog==0);
+ tap(275,210);tap(265,210);assert(pwmLog==0);
  tap(AutoKey,0);assert(mode==Auto&&tft.at(183,230).empty());
  adc[32]=1800;waitTime(60);
- const int base=gain, before=pwmLog;
- tap(RightKey,0);assert(gain==base+1&&pwmLog>before);
- waitTime(1200);assert(gain==base+1); // one step per tap
- tap(LeftKey,0);assert(gain==base&&pwmLog==before);
- tap(LeftKey,0);tap(LeftKey,0);assert(gain==0&&pwmLog==0);
+ const int base=activeGain(), before=pwmLog;
+ tap(RightKey,0);assert(activeGain()==base+1&&pwmLog>before);
+ waitTime(1200);assert(activeGain()==base+1); // one step per tap
+ tap(LeftKey,0);assert(activeGain()==base&&pwmLog==before);
+ tap(LeftKey,0);tap(LeftKey,0);assert(activeGain()==0&&pwmLog==0);
  tap(ManualKey,0);waitTime(settingsHoldMs+60);
  assert(mode==Manual&&BenchSettings::screen==BenchSettings::Main); // starts in Auto: only selects Manual
  tap(CentreKey,0);assert(mode==Centre&&tft.at(183,230).empty());
  release();pins[16]=LOW;waitTime(settingsHoldMs+60);
  assert(mode==Manual&&BenchSettings::screen==BenchSettings::Main); // physical press from Centre too
  pins[16]=HIGH;waitTime(125);
- puts("Icons, Manual hold and abort, Auto gain, raw ADC, calibration and alarm passed");
+ assert(!BenchSettings::guideDirty);
+ BenchSettings::guide=bench::GuideConfig{};
+ BenchSettings::load();
+ assert(BenchSettings::guide.profiles[0].gain==0 && BenchSettings::guide.profiles[1].gain==1);
+ tap(ManualKey,0);waitTime(settingsHoldMs+60);tap(201,105);
+ assert(BenchSettings::screen==BenchSettings::MaterialSetup);
+ adc[32]=500;tap(65,122);
+ adc[32]=599;tap(232,122);
+ assert(!BenchSettings::guide.material[0].ready()); // insufficient contrast
+ adc[32]=3500;tap(232,122);
+ assert(BenchSettings::guide.material[0].ready());
+ tap(150,48);adc[33]=3500;tap(65,122);adc[33]=500;tap(232,122);
+ assert(BenchSettings::guide.material[1].ready()); // reversed polarity
+ tap(276,210);tap(120,110);assert(BenchSettings::screen==BenchSettings::GuidePoint);
+ tap(263,47); // dual
+ adc[32]=2100;adc[33]=1600;
+ tap(160,212);tap(52,211);assert(BenchSettings::guide.profiles[2].target==1844);
+ assert(BenchSettings::guide.profiles[0].target==2048);
+ tap(276,210);tap(262,213);tap(DualKey,0);tap(AutoKey,0);
+ assert(mode==Auto&&selected==3&&pwmLog==0); // taught offset has zero error
+ adc[33]=2000;waitTime(70);assert(pwmLog>0);
+ tap(RightKey,0);assert(BenchSettings::guide.profiles[2].gain==2);
+ assert(BenchSettings::guide.profiles[0].gain==0&&BenchSettings::guide.profiles[1].gain==1);
+ adc[33]=3500;waitTime(40);
+ assert(!edgeAlarm.latched&&pwmLog==0); // inhibit immediately, debounce warning
+ adc[33]=2000;waitTime(60);
+ assert(!edgeAlarm.latched&&pwmLog>0); // transient didn't latch
+ adc[33]=3500;waitTime(340);
+ assert(edgeAlarm.latched&&pwmLog==0&&tft.at(10,230)=="EDGE LOST");
+ adc[33]=2000;waitTime(80);assert(edgeAlarm.latched&&pwmLog==0);
+ tap(ManualKey,0);release();assert(mode==Manual&&!edgeAlarm.latched&&!BenchSettings::guideDirty);
+ tap(AutoKey,0);assert(pwmLog>0);
+ BenchSettings::guide=bench::GuideConfig{};BenchSettings::load();
+ assert(BenchSettings::guide.profiles[2].target==1844 && BenchSettings::guide.profiles[2].gain==2 &&
+        BenchSettings::guide.material[0].ready() && BenchSettings::guide.material[1].ready());
+ puts("Manual settings, Auto profiles, material polarity/contrast, dual teach, edge loss, persistence and current trip passed");
 }

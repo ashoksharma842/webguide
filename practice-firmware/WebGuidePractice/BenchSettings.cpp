@@ -8,12 +8,18 @@ namespace BenchSettings {
 using namespace bench;
 Screen screen = Main;
 Config config;
+GuideConfig guide;
+bool guideDirty=false;
 CurrentTrip trip;
 namespace {
-int row = 0, pendingLimit = 0;
+int row = 0, pendingLimit = 0, editProfile=0, materialSensor=0, pendingTarget=2048, capturedClear=-1;
 uint32_t lastUpdate = 0;
 int shown[4] = {-1,-1,-1,-1};
-constexpr Rect sensorMenu{15,81,82,82}, currentMenu{119,81,82,82}, menuBack{223,81,82,82};
+constexpr Rect sensorMenu{6,75,68,68}, guideMenu{86,75,68,68};
+constexpr Rect teachMenu{166,75,68,68}, currentMenu{246,75,68,68}, menuBack{213,194,99,36};
+constexpr Rect profileButtons[3]={{8,32,96,31},{112,32,96,31},{216,32,96,31}};
+constexpr Rect captureClear{8,104,145,38}, captureCovered{165,104,147,38};
+constexpr Rect teachPoint{103,199,126,32};
 constexpr Rect minKey{8,199,72,32}, maxKey{86,199,72,32}, resetKey{164,199,72,32}, backKey{242,199,70,32};
 constexpr Rect minusKey{12,84,62,40}, plusKey{246,84,62,40};
 constexpr Rect saveKey{8,199,86,32}, clearKey{101,199,132,32};
@@ -37,11 +43,11 @@ void button(TFT_eSPI& t, Rect r, const char* str) {
 void tile(TFT_eSPI& t, Rect r, ui::Icon icon, const char* text) {
   t.fillRect(r.x,r.y,r.w,r.h,TFT_CYAN);
   t.fillRect(r.x+2,r.y+2,r.w-4,r.h-4,TFT_WHITE);
-  ui::drawIcon(t,icon,r.x+17,r.y+17,2,TFT_BLACK,TFT_WHITE);
+  ui::drawIcon(t,icon,r.x+(r.w-48)/2,r.y+(r.h-48)/2,2,TFT_BLACK,TFT_WHITE);
   t.setTextSize(1);
   t.setTextDatum(MC_DATUM);
   t.setTextColor(TFT_WHITE,TFT_BLACK);
-  t.drawString(text,r.x+r.w/2,r.y+r.h+15,2);
+  t.drawString(text,r.x+r.w/2,r.y+r.h+15,1);
   t.setTextDatum(TL_DATUM);
 }
 int rowY(int i) { return 51+i*26; }
@@ -54,6 +60,14 @@ bool persist(const Config& next) {
   if (!prefs.begin("wg-bench-cfg", false)) return false;
   return prefs.putBytes("config-v1",&next,sizeof next)==sizeof next;
 }
+bool persistGuide(const GuideConfig& next) {
+  Preferences prefs;
+  if (!prefs.begin("wg-bench-cfg", false)) return false;
+  return prefs.putBytes("guide-v1",&next,sizeof next)==sizeof next;
+}
+int profileReading(const int raw[4]) {
+  return guideReading(guide,editProfile+1,raw,config.sensor[0].scale(raw[0]),config.sensor[1].scale(raw[1]));
+}
 void draw(TFT_eSPI& t, const int raw[4]) {
   t.fillScreen(TFT_BLACK);
   for (int& s : shown) s=-1;
@@ -61,8 +75,32 @@ void draw(TFT_eSPI& t, const int raw[4]) {
     label(t,12,12,"MANUAL SETTINGS",TFT_YELLOW);
     label(t,12,35,"Select a tile. Bench PWM is off.");
     tile(t,sensorMenu,ui::Icon::Sensor,"SENSORS");
+    tile(t,guideMenu,ui::Icon::Centre,"GUIDE POINT");
+    tile(t,teachMenu,ui::Icon::Auto,"MATERIAL");
     tile(t,currentMenu,ui::Icon::Current,"MAX CURRENT");
-    tile(t,menuBack,ui::Icon::Back,"BACK");
+    button(t,menuBack,"BACK");
+  } else if (screen==GuidePoint) {
+    label(t,10,7,"GUIDE POINT  (PWM OFF)",TFT_YELLOW);
+    button(t,profileButtons[0],editProfile==0?"[ S1 ]":"S1");
+    button(t,profileButtons[1],editProfile==1?"[ S2 ]":"S2");
+    button(t,profileButtons[2],editProfile==2?"[ S1+S2 ]":"S1+S2");
+    button(t,minusKey,"- 1%");button(t,plusKey,"+ 1%");
+    char buf[45];
+    snprintf(buf,sizeof buf,"Target %d%%",adcPercent(pendingTarget));
+    label(t,109,97,buf,TFT_CYAN);
+    message(t,"TEACH captures the live value. Then SAVE.");
+    button(t,saveKey,"SAVE");button(t,teachPoint,"TEACH");button(t,backKey,"BACK");
+  } else if (screen==MaterialSetup) {
+    label(t,10,7,"MATERIAL TEACH  (PWM OFF)",TFT_YELLOW);
+    button(t,profileButtons[0],materialSensor==0?"[ S1 ]":"S1");
+    button(t,profileButtons[1],materialSensor==1?"[ S2 ]":"S2");
+    button(t,captureClear,"1. CAPTURE CLEAR");button(t,captureCovered,"2. COVERED + SAVE");
+    char buf[49];const auto& m=guide.material[materialSensor];
+    if (m.ready()) snprintf(buf,sizeof buf,"Saved clear %u   covered %u",unsigned(m.clear),unsigned(m.covered));
+    else snprintf(buf,sizeof buf,"Not taught: edge-loss alarm off for this input");
+    label(t,10,148,buf);
+    message(t,capturedClear<0?"Clear the beam, or turn pot to one end.":"Cover the beam, or turn pot to other end.");
+    button(t,saveKey,"RESET");button(t,backKey,"BACK");
   } else if (screen==Sensors) {
     label(t,10,6,"ADC / SENSOR SETUP  (PWM OFF)",TFT_YELLOW);
     label(t,10,30,"INPUT / PIN"); label(t,135,30,"RAW"); label(t,221,30,"MIN / MAX");
@@ -97,10 +135,19 @@ void draw(TFT_eSPI& t, const int raw[4]) {
 }
 void load() {
   Config candidate;
+  GuideConfig g;
   Preferences prefs;
-  if (prefs.begin("wg-bench-cfg", true) && prefs.getBytesLength("config-v1")==sizeof candidate &&
+  if (!prefs.begin("wg-bench-cfg", true)) return;
+  if (prefs.getBytesLength("config-v1")==sizeof candidate &&
       prefs.getBytes("config-v1",&candidate,sizeof candidate)==sizeof candidate &&
       candidate.valid()) config=candidate;
+  if (prefs.getBytesLength("guide-v1")==sizeof g &&
+      prefs.getBytes("guide-v1",&g,sizeof g)==sizeof g && g.valid()) guide=g;
+}
+bool saveGuide() {
+  if(!persistGuide(guide))return false;
+  guideDirty=false;
+  return true;
 }
 void open(TFT_eSPI& t) {
   screen=Menu;
@@ -111,8 +158,48 @@ void tap(TFT_eSPI& t, int x, int y, const int raw[4]) {
     if (menuBack.hit(x,y)) {screen=Main; return;}
     if (sensorMenu.hit(x,y)) screen=Sensors;
     else if (currentMenu.hit(x,y)) {screen=Limit; pendingLimit=config.limit;}
+    else if (guideMenu.hit(x,y)) {screen=GuidePoint; pendingTarget=guide.profiles[editProfile].target;}
+    else if (teachMenu.hit(x,y)) {screen=MaterialSetup; capturedClear=-1;}
     else return;
     draw(t,raw);
+  } else if (screen==GuidePoint) {
+    if (backKey.hit(x,y)) {screen=Menu;draw(t,raw);return;}
+    for(int i=0;i<3;++i) if(profileButtons[i].hit(x,y)) {
+      editProfile=i;pendingTarget=guide.profiles[i].target;draw(t,raw);return;
+    }
+    if(minusKey.hit(x,y)||plusKey.hit(x,y)) {
+      pendingTarget=clamp(pendingTarget+(plusKey.hit(x,y)?41:-41),0,4095);
+      draw(t,raw);
+    } else if (teachPoint.hit(x,y)) {
+      if(guideMissing(guide,editProfile+1,raw)){
+        message(t,"Edge outside range: move material first",TFT_RED);return;
+      }
+      pendingTarget=profileReading(raw);draw(t,raw);message(t,"Captured. Tap SAVE to keep it.");
+    } else if(saveKey.hit(x,y)) {
+      GuideConfig next=guide;next.profiles[editProfile].target=pendingTarget;
+      if(!persistGuide(next)){message(t,"Not saved; settings unchanged",TFT_RED);return;}
+      guide=next;guideDirty=false;draw(t,raw);message(t,"Guide point saved",TFT_GREEN);
+    }
+  } else if(screen==MaterialSetup) {
+    if (backKey.hit(x,y)) {screen=Menu;draw(t,raw);return;}
+    for(int i=0;i<2;++i) if(profileButtons[i].hit(x,y)){
+      materialSensor=i;capturedClear=-1;draw(t,raw);return;
+    }
+    const int value=clamp(raw[materialSensor],0,4095);
+    if(captureClear.hit(x,y)){capturedClear=value;draw(t,raw);return;}
+    const bool reset=saveKey.hit(x,y);
+    if(!reset&&!captureCovered.hit(x,y))return;
+    GuideConfig next=guide;
+    if(reset) next.material[materialSensor]=bench::Material{};
+    else {
+      if(capturedClear<0){message(t,"Capture CLEAR first",TFT_RED);return;}
+      auto& m=next.material[materialSensor];
+      m.clear=capturedClear;m.covered=value;
+      if(!m.ready()){message(t,"Too little contrast. Need 128 raw counts.",TFT_RED);return;}
+    }
+    if(!persistGuide(next)){message(t,"Not saved; settings unchanged",TFT_RED);return;}
+    guide=next;guideDirty=false;capturedClear=-1;
+    draw(t,raw);message(t,reset?"Material setup reset":"Saved. Edge-loss alarm armed.",TFT_GREEN);
   } else if (screen==Sensors) {
     if (backKey.hit(x,y)) {screen=Menu;draw(t,raw);return;}
     for (int i=0;i<3;++i)
@@ -143,7 +230,19 @@ void tap(TFT_eSPI& t, int x, int y, const int raw[4]) {
 void live(TFT_eSPI& t,const int raw[4]) {
   if (uint32_t(millis()-lastUpdate)<100) return;
   lastUpdate=millis();
-  if (screen==Sensors) {
+  if(screen==GuidePoint || screen==MaterialSetup) {
+    const int value=screen==GuidePoint?profileReading(raw):raw[materialSensor];
+    if(value==shown[0])return;
+    shown[0]=value;
+    char buf[52];
+    t.fillRect(8,66,304,17,TFT_BLACK);
+    if(screen==GuidePoint)
+      snprintf(buf,sizeof buf,"Live %d%%   Saved gain %u",adcPercent(value),unsigned(guide.profiles[editProfile].gain));
+    else if(capturedClear>=0)
+      snprintf(buf,sizeof buf,"Live raw %d   captured clear %d",value,capturedClear);
+    else snprintf(buf,sizeof buf,"Live raw %d / 4095",value);
+    label(t,10,66,buf,TFT_CYAN);
+  } else if (screen==Sensors) {
     for (int i=0;i<4;++i) {
       if(raw[i]==shown[i]) continue;
       shown[i]=raw[i];
