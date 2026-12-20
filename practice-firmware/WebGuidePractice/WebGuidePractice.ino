@@ -5,6 +5,7 @@
 #include "LCD.h"
 #include "Control.h"
 #include "BenchOTA.h"
+#include "BenchSettings.h"
 
 using namespace bench;
 TFT_eSPI tft;
@@ -36,6 +37,10 @@ int heldKey = -1, drawnHeld = -2;
 uint32_t idleSince = 0;
 Drive commanded = {0, 0};
 Sequencer sequencer;
+int rawAdc[4] = {};
+unsigned screenEpoch = 0;
+bool showHomeStatus = true;
+void paintHome();
 
 void pwmWrite(int count) {
   if (!pwmOK) return;
@@ -60,7 +65,7 @@ void writeDrive(Drive next) {
   commanded = next;
 }
 
-int percent(int raw) { return (clamp(raw, 0, 4095) * 100 + 2047) / 4095; }
+int percent(int raw) { return adcPercent(raw); }
 void drawKey(Key k, uint16_t color, const char* label) {
   keys[k].setFillcolor(color);
   keys[k].drawButton(false, label);
@@ -74,6 +79,12 @@ void textAt(int x, int y, int w, int h, uint16_t ink, const char* str) {
 void drawBars(int a, int b, int centre, int ampsRaw) {
   static int prevEdge = -1, prevSelection = -1, prevCentre = -2, prevCur = -1, prevGain = -1;
   static int prevS1 = -1, prevS2 = -1;
+  static unsigned previousEpoch = 0;
+  if (previousEpoch != screenEpoch) {
+    prevEdge=prevSelection=prevS1=prevS2=prevCur=prevGain=-1;
+    prevCentre=-2;
+    previousEpoch=screenEpoch;
+  }
   char buf[20];
   const int s1Pct = percent(a), s2Pct = percent(b);
   const int p = selected == 1 ? s1Pct : s2Pct, c = percent(ampsRaw);
@@ -157,7 +168,7 @@ void readKeys() {
     if (raw != k.raw) { k.raw = raw; k.changed = now; }
     if (k.stable != k.raw && uint32_t(now - k.changed) >= 25) {
       k.stable = k.raw;
-      if (!k.stable) continue;
+      if (!k.stable || BenchSettings::screen != BenchSettings::Main) continue;
       bool isMode = k.action == ManualKey || k.action == AutoKey || k.action == CentreKey;
       if (!isMode || !acceptedMode) action(k.action);
       if (isMode) acceptedMode = true;
@@ -167,7 +178,7 @@ void readKeys() {
   uint16_t x = 0, y = 0;
   bool valid = tft.getTouch(&x, &y);
   int hit = -1;
-  if (valid) for (int i = 0; i < KeyCount; ++i) {
+  if (valid && BenchSettings::screen == BenchSettings::Main) for (int i = 0; i < KeyCount; ++i) {
     if (keys[i].contains(x, y)) { hit = i; break; }
   }
   // Discard a jog immediately if touch is lost or the finger slides away.
@@ -181,8 +192,18 @@ void readKeys() {
   idleStarted = false;
   if (valid && !touchLocked && !acceptedMode) {
     touchLocked = true;
-    heldKey = hit;
-    if (hit >= 0) action(static_cast<Key>(hit));
+    if (BenchSettings::screen != BenchSettings::Main) {
+      heldKey = -1;
+      BenchSettings::tap(tft, x, y, rawAdc);
+      if (BenchSettings::screen == BenchSettings::Main) paintHome();
+    } else if (settingsAvailable(mode, x, y)) {
+      heldKey = -1;
+      writeDrive(sequencer.step(0, millis()));
+      BenchSettings::open(tft);
+    } else {
+      heldKey = hit;
+      if (hit >= 0) action(static_cast<Key>(hit));
+    }
   }
 }
 
@@ -216,35 +237,67 @@ void setup() {
   Serial.println("Touch calibration: waiting if not saved");
   touch_calibrate(digitalRead(16) == LOW);
   Serial.println("Touch calibration returned");
+  BenchSettings::load();
+  paintHome();
+}
+
+void paintHome() {
+  ++screenEpoch;
+  drawnHeld = -2;
+  showHomeStatus = true;
   tft.fillScreen(TFT_BLACK);
   tft.setFreeFont(&FreeMono9pt7b);
   height = tft.height(); width = tft.width();
   drawButtons(keys);
   textAt(2, 0, 40, 15, TFT_WHITE, "CUR");
   textAt(274, 0, 46, 15, TFT_WHITE, "GAIN");
-  textAt(81, 226, 174, 14, pwmOK ? TFT_WHITE : TFT_RED, pwmOK ? "USB BENCH " WG_VERSION : "PWM ERROR");
 }
 
 void loop() {
   if (otaMode) { BenchOTA::run(); return; }
+  rawAdc[0] = analogRead(sensor1);
+  rawAdc[1] = analogRead(sensor2);
+  rawAdc[2] = analogRead(nmr);
+  rawAdc[3] = analogRead(current);
   readKeys();
-  int a = analogRead(sensor1), b = analogRead(sensor2), n = analogRead(nmr), c = analogRead(current);
+  if (BenchSettings::screen != BenchSettings::Main) {
+    writeDrive(sequencer.step(0, millis()));
+    BenchSettings::live(tft, rawAdc);
+    delay(2);
+    return;
+  }
+  const auto& cfg = BenchSettings::config;
+  int a = cfg.sensor[0].scale(rawAdc[0]), b = cfg.sensor[1].scale(rawAdc[1]);
+  int n = cfg.sensor[2].scale(rawAdc[2]), c = rawAdc[3];
   int edge = selected == 1 ? a : b;
   int jog = heldKey == LeftKey ? -1 : heldKey == RightKey ? 1 : 0;
   int req = demand(mode, edge, n, source, gain, jog);
+  req = BenchSettings::trip.gate(cfg, c, req);
   writeDrive(sequencer.step(req, millis()));
 
+  static bool wasTripped = false;
+  const bool tripped = BenchSettings::trip.latched;
+  if (showHomeStatus || wasTripped != tripped) {
+    textAt(81, 226, 160, 14, !pwmOK || tripped ? TFT_RED : TFT_WHITE,
+           !pwmOK ? "PWM ERROR" : tripped ? "OVER CURRENT" : "USB BENCH " WG_VERSION);
+    wasTripped = tripped;
+    showHomeStatus = false;
+  }
   static int lastMode = -1, lastSelected = -1, lastSource = -1;
-  if (lastMode != mode) {
+  static unsigned lastEpoch = 0;
+  const bool freshlyDrawn = lastEpoch != screenEpoch;
+  lastEpoch = screenEpoch;
+  if (freshlyDrawn || lastMode != mode) {
+    BenchSettings::homeButton(tft, mode == Manual);
     drawKey(AutoKey, mode == Auto ? TFT_YELLOW : TFT_CYAN, "A");
     drawKey(ManualKey, mode == Manual ? TFT_YELLOW : TFT_CYAN, "M");
     drawKey(CentreKey, mode == Centre ? TFT_YELLOW : TFT_CYAN, "C");
   }
-  if (lastSelected != selected) {
+  if (freshlyDrawn || lastSelected != selected) {
     displaySensor(1, selected == 1 ? TFT_CYAN : TFT_SILVER);
     displaySensor(2, selected == 2 ? TFT_CYAN : TFT_SILVER);
   }
-  if (lastSource != source || lastMode != mode) {
+  if (freshlyDrawn || lastSource != source || lastMode != mode) {
     drawKey(SourceKey, TFT_GREEN, mode != Centre ? "F/N" : source == NamurPot ? "NMR" : "FB");
   }
   if (drawnHeld != heldKey) {
@@ -255,13 +308,13 @@ void loop() {
   lastMode = mode; lastSelected = selected; lastSource = source;
   static uint32_t lastDraw = 0, lastReport = 0;
   uint32_t now = millis();
-  if (uint32_t(now - lastDraw) >= 100) {
+  if (freshlyDrawn || uint32_t(now - lastDraw) >= 100) {
     drawBars(a, b, source == NamurPot ? n : -1, c);
     lastDraw = now;
   }
   if (uint32_t(now - lastReport) >= 300) {
     Serial.printf("mode=%s selected=S%d S1=%d S2=%d NMR=%d CUR_SIM=%d gain=%d request=%d%% DIR=%d PWM=%d/255%s\n",
-        mode == Manual ? "MAN" : mode == Auto ? "AUTO" : "CENTRE", selected, a, b, n, c,
+        mode == Manual ? "MAN" : mode == Auto ? "AUTO" : "CENTRE", selected, rawAdc[0], rawAdc[1], rawAdc[2], c,
         gain, req, commanded.direction, commanded.duty,
         mode == Centre && source == PositionUnavailable ? " FB_UNWIRED" : "");
     lastReport = now;

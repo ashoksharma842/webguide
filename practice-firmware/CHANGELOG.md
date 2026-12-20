@@ -2,6 +2,10 @@
 
 Reconstructed in order from the saved source archives; dates and hashes are not the original development history. Release tags identify the recovered snapshots.
 
+## 1.2.4 — Show ADC counts and simulate overcurrent
+
+Adds on-screen raw ADC readings, sensor calibration, and a latching threshold test using the CURRENT pot.
+
 ## 1.2.3 — Add a QR code for joining OTA Wi-Fi
 
 Shows a scannable Wi-Fi join QR and manual credentials for the local OTA access point.

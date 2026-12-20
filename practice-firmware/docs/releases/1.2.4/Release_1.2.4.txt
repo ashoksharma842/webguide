@@ -1,0 +1,20 @@
+WebGuidePractice 1.2.4 — classic ESP32 practice board only.
+USB power only; leave H1 unplugged. Do not connect a motor or 24 V.
+
+1. From 1.2.3, use the Wi-Fi QR and upload the new app-only .bin.
+2. After restart select Manual (M), then Settings -> ADC / Sensor Setup.
+3. Read the 12-bit RAW counts on the LCD without a PC:
+   S1 GPIO32, S2 GPIO33, NAMUR GPIO35, CURRENT GPIO25.
+   Turn one trimmer several turns and note which row moves. Do not
+   set min/max while troubleshooting a reading that does not move.
+4. Optional calibration: select one of S1, S2 or NAMUR, then capture its
+   minimum and maximum at the physical endpoints. RESET restores
+   0-4095 for that sensor. Each valid change is saved. RAW stays raw.
+5. Max Current is an optional simulated PWM trip using the CURRENT pot
+   percentage, not amperes or actual motor protection. Default is OFF.
+   Set with +/- and SAVE. Above the limit, the screen shows OVER CURRENT
+   even at idle. To clear it, lower the pot, go to Manual and
+   tap CLEAR TRIP on the Max Current screen. No PWM while in Settings.
+
+Host tests exercised screen navigation, live readings, persistence,
+calibration and trip. Actual hardware ADC and touch still need a check.
