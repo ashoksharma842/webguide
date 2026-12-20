@@ -2,6 +2,10 @@
 
 Reconstructed in order from the saved source archives; dates and hashes are not the original development history. Release tags identify the recovered snapshots.
 
+## 1.2.8 — Select both sensors without a dedicated button
+
+Uses a physical two-button chord or successive touchscreen taps to select S1 + S2.
+
 ## 1.2.7 — Fix clipped settings captions
 
 Measures and wraps captions and uses compact fonts to prevent overlapping labels.

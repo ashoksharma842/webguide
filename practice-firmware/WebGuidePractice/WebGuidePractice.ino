@@ -7,6 +7,7 @@
 #include "BenchOTA.h"
 #include "BenchSettings.h"
 #include "UiIcons.h"
+#include "SensorPick.h"
 
 using namespace bench;
 TFT_eSPI tft;
@@ -33,6 +34,8 @@ Mode mode = Manual;
 Source source = NamurPot;
 int selected = 1, centreGain = 1;
 EdgeAlarm edgeAlarm;
+SensorPick sensorPick;
+void applySensorPick(int picked){if(picked)selected=picked;}
 bool guideSaveFailed = false;
 bool saveAttempted = false;
 int activeGain() {
@@ -160,6 +163,7 @@ void drawMode(Key k, bool active) {
                x+(w-24)/2,y+(h-24)/2,1,TFT_BLACK,bg);
 }
 void openManualSettings() {
+  sensorPick.cancel();
   touchManualHold = physicalManualHold = false;
   touchLocked = true;
   idleStarted = false;
@@ -171,6 +175,7 @@ void openManualSettings() {
 void setMode(Mode next) {
   if (mode == next) return;
   mode = next;
+  sensorPick.cancel();
   edgeAlarm.pending=false;
   if(next==Manual) {edgeAlarm.reset(); saveAttempted=false;}
   touchManualHold = physicalManualHold = false;
@@ -191,9 +196,6 @@ void action(Key k) {
     case AutoKey: setMode(Auto); break;
     case ManualKey: setMode(Manual); break;
     case CentreKey: setMode(Centre); break;
-    case S1Key: selected = 1; break;
-    case S2Key: selected = 2; break;
-    case DualKey: selected = 3; break;
     case SourceKey:
       if (mode == Centre) source = source == NamurPot ? PositionUnavailable : NamurPot;
       break;
@@ -205,6 +207,7 @@ void action(Key k) {
 void readKeys() {
   const uint32_t now = millis();
   bool acceptedMode = false;
+  int sensorPressed=0, sensorHeld=0;
   for (auto& k : physical) {
     bool raw = digitalRead(k.pin) == LOW;
     if (k.action == ManualKey && !raw) physicalManualHold = false;
@@ -212,6 +215,10 @@ void readKeys() {
     if (k.stable != k.raw && uint32_t(now - k.changed) >= 25) {
       k.stable = k.raw;
       if (!k.stable || BenchSettings::screen != BenchSettings::Main) continue;
+      if(k.action==S1Key || k.action==S2Key) {
+        sensorPressed|=k.action==S1Key?1:2;
+        continue;
+      }
       bool isMode = k.action == ManualKey || k.action == AutoKey || k.action == CentreKey;
       if (!isMode || !acceptedMode) {
         if (k.action == ManualKey && mode == Manual) {
@@ -224,6 +231,15 @@ void readKeys() {
     }
   }
 
+  // Gather both debounced edges first; two keys in the same scan never
+  // briefly select a single sensor or drive with its profile.
+  for (const auto& k : physical)
+    if(k.stable && k.raw) {
+      if(k.action==S1Key)sensorHeld|=1;
+      if(k.action==S2Key)sensorHeld|=2;
+    }
+  if(!acceptedMode && sensorPressed)
+    applySensorPick(sensorPick.buttons(sensorPressed,sensorHeld,now));
   if (physicalManualHold && mode == Manual && BenchSettings::screen == BenchSettings::Main &&
       uint32_t(now - physicalManualSince) >= settingsHoldMs) {
     openManualSettings();
@@ -262,7 +278,9 @@ void readKeys() {
         touchManualHold = true;
         touchManualSince = now;
       }
-      if (hit >= 0) action(static_cast<Key>(hit));
+      if(hit==S1Key || hit==S2Key) {
+        if(!sensorPressed && !sensorHeld) applySensorPick(sensorPick.touch(hit==S1Key?1:2,now));
+      } else if(hit>=0) action(static_cast<Key>(hit));
     }
   }
 }
@@ -326,6 +344,7 @@ void loop() {
     delay(2);
     return;
   }
+  applySensorPick(sensorPick.poll(millis()));
   const auto& cfg = BenchSettings::config;
   const auto& guide = BenchSettings::guide;
   const auto& profile = guide.profiles[indexFor(selected)];
@@ -341,8 +360,13 @@ void loop() {
   }
   if(!BenchSettings::guideDirty) guideSaveFailed=false;
   int req=demand(mode,edge,n,source,activeGain(),jog);
-  if(mode==Auto) req=edgeAlarm.gate(guideMissing(guide,selected,rawAdc),
-                                   guideRequest(profile,edge),millis());
+  if(mode==Auto) {
+    if(sensorPick.waiting()) {
+      edgeAlarm.pending=false; // do not age a fault on a profile being changed
+      req=0;
+    } else req=edgeAlarm.gate(guideMissing(guide,selected,rawAdc),
+                             guideRequest(profile,edge),millis());
+  }
   else if(edgeAlarm.latched) req=0; // Only Manual acknowledges the edge alarm.
 
   req = BenchSettings::trip.gate(cfg, c, req);
@@ -375,7 +399,7 @@ void loop() {
   if (freshlyDrawn || lastSelected != selected) {
     displaySensor(1, selected != 2 ? TFT_CYAN : TFT_SILVER);
     displaySensor(2, selected != 1 ? TFT_CYAN : TFT_SILVER);
-    drawKey(DualKey,selected==3?TFT_YELLOW:TFT_CYAN,"S1+S2");
+    textAt(137,69,49,10,TFT_CYAN,selected==3?"BOTH":"");
     char label[24];
     snprintf(label,sizeof label,"GP %d%%",percent(profile.target));
     textAt(132,136,70,12,TFT_WHITE,label);

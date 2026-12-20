@@ -1,0 +1,15 @@
+WebGuidePractice 1.2.8 — classic ESP32 practice board only.
+Install via the existing Wi-Fi QR and OTA page. USB power only; H1 unplugged.
+
+The home screen no longer has a separate S1+S2 button.
+- Physically press S1 and S2 together and release. Holding one while
+  pressing the other also works. Both outlines illuminate.
+- The resistive panel is single-touch. Tap one sensor icon, lift your
+  finger, and tap the other within about 0.4 seconds. Either order works.
+- Tap just one icon and wait. That selects the single sensor.
+- Bench Auto PWM pauses while resolving an ambiguous sensor gesture.
+
+The Guide Point setup still lists all three stored profiles separately
+for editing. No changes to profile data, calibration, alarms or OTA.
+Desktop chord, tap, alarm, persistence and OTA tests passed. Hardware
+gesture timing should be confirmed on the practice board.

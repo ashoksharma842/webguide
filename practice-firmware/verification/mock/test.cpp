@@ -90,7 +90,21 @@ int main(int argc,char**){
  adc[32]=2100;adc[33]=1600;
  tap(160,212);tap(52,211);assert(BenchSettings::guide.profiles[2].target==1844);
  assert(BenchSettings::guide.profiles[0].target==2048);
- tap(276,210);tap(262,213);tap(DualKey,0);tap(AutoKey,0);
+ tap(276,210);tap(262,213);
+ // Touch is single-point: a quick tap on each real icon selects both.
+ tap(S1Key,0);tap(S2Key,0);assert(selected==3 && tft.at(137,69)=="BOTH");
+ tap(S1Key,0);waitTime(440);assert(selected==1);
+ tap(S2Key,0);waitTime(440);assert(selected==2);
+ release();
+ // Press real buttons staggered within the window: no interim single selection.
+ pins[12]=LOW;waitTime(50);assert(selected==2 && sensorPick.waiting());
+ pins[22]=LOW;waitTime(36);assert(selected==3 && !sensorPick.waiting());
+ pins[12]=pins[22]=HIGH;waitTime(200);assert(selected==3);
+ pins[12]=LOW;waitTime(160);assert(selected==1);
+ pins[12]=HIGH;waitTime(30);
+ pins[12]=pins[22]=LOW;waitTime(35);assert(selected==3);
+ pins[12]=pins[22]=HIGH;waitTime(40);
+ tap(AutoKey,0);
  assert(mode==Auto&&selected==3&&pwmLog==0); // taught offset has zero error
  adc[33]=2000;waitTime(70);assert(pwmLog>0);
  tap(RightKey,0);assert(BenchSettings::guide.profiles[2].gain==2);
@@ -107,5 +121,12 @@ int main(int argc,char**){
  BenchSettings::guide=bench::GuideConfig{};BenchSettings::load();
  assert(BenchSettings::guide.profiles[2].target==1844 && BenchSettings::guide.profiles[2].gain==2 &&
         BenchSettings::guide.material[0].ready() && BenchSettings::guide.material[1].ready());
- puts("Manual settings, Auto profiles, material polarity/contrast, dual teach, edge loss, persistence and current trip passed");
+ // During an unresolved touch no Auto PWM; a quick pair should retain dual.
+ tap(S1Key,0);assert(pwmLog==0 && selected==3);
+ tap(S2Key,0);assert(selected==3 && pwmLog>0);
+ tap(S2Key,0);tap(ManualKey,0);waitTime(450);
+ assert(mode==Manual && selected==3 && !sensorPick.waiting()); // mode switch cancels pending
+ bench::SensorPick pick;
+ assert(!pick.touch(2,UINT32_MAX-99) && pick.touch(1,25)==3); // millis wraps safely
+ puts("Sensor chords and touch pairs; guide settings, alarms and persistence passed");
 }
