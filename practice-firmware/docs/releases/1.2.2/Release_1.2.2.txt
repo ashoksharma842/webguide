@@ -1,0 +1,13 @@
+WebGuidePractice 1.2.2 — classic ESP32 practice board only
+- LCD orientation: rotation 3 (180 degrees from 1.2.1), still 320x240.
+- Saved rotation-1 touch calibration is converted on first boot without
+  overwriting the old calibration. If none exists, tap the four marked
+  corners. If touch is off, hold MAN (and S1 for reliable boot) during EN
+  reset to recalibrate.
+- Both S1 and S2 percentages update independently; the highlighted sensor
+  still drives the edge bar and Auto control. Serial Monitor at 115200 shows
+  all four raw channels: S1, S2, NMR and CUR_SIM.
+- For pot checks, exit OTA mode and use normal USB-only bench mode with H1
+  unplugged. Trimmers may need several turns. No motor or external supply.
+- Install the app-only OTA .bin using the board's local update page.
+  Host and build checks passed; physical results await board testing.

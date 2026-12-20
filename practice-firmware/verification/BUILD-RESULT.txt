@@ -1,4 +1,0 @@
-Sketch uses 1001039 bytes (76%) of program storage space. Maximum is 1310720 bytes.
-Global variables use 48380 bytes (14%) of dynamic memory, leaving 279300 bytes for local variables. Maximum is 327680 bytes.
-1245914 control assertions, classic sketch integration, OTA boot and image-header tests passed
-Physical LCD/OTA not yet verified

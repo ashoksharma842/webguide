@@ -2,6 +2,10 @@
 
 Reconstructed in order from the saved source archives; dates and hashes are not the original development history. Release tags identify the recovered snapshots.
 
+## 1.2.2 — Fix LCD rotation and refresh both sensor readings
+
+Rotates the display 180 degrees, migrates saved touch calibration, and updates S1/S2 readings independently.
+
 ## 1.2.1 — Slow LCD SPI and add boot diagnostics
 
 Reduces display and touch SPI speeds and adds serial diagnostics for LCD/OTA startup.

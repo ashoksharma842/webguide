@@ -71,10 +71,22 @@ void textAt(int x, int y, int w, int h, uint16_t ink, const char* str) {
   tft.setTextColor(ink, TFT_BLACK);
   tft.drawString(str, x, y, 1);
 }
-void drawBars(int edge, int centre, int ampsRaw) {
+void drawBars(int a, int b, int centre, int ampsRaw) {
   static int prevEdge = -1, prevSelection = -1, prevCentre = -2, prevCur = -1, prevGain = -1;
+  static int prevS1 = -1, prevS2 = -1;
   char buf[20];
-  int p = percent(edge), c = percent(ampsRaw);
+  const int s1Pct = percent(a), s2Pct = percent(b);
+  const int p = selected == 1 ? s1Pct : s2Pct, c = percent(ampsRaw);
+  if (s1Pct != prevS1 || selected != prevSelection) {
+    snprintf(buf, sizeof buf, "%d%%", s1Pct);
+    textAt(76, 90, 38, 16, selected == 1 ? TFT_CYAN : TFT_WHITE, buf);
+    prevS1 = s1Pct;
+  }
+  if (s2Pct != prevS2 || selected != prevSelection) {
+    snprintf(buf, sizeof buf, "%d%%", s2Pct);
+    textAt(198, 90, 42, 16, selected == 2 ? TFT_CYAN : TFT_WHITE, buf);
+    prevS2 = s2Pct;
+  }
   int f = centre < 0 ? -1 : percent(centre);
   if (p != prevEdge || selected != prevSelection) {
     int len = width_per100(25) * p / 100;
@@ -83,9 +95,6 @@ void drawBars(int edge, int centre, int ampsRaw) {
       int x = selected == 1 ? width_per100(46) - len : width_per100(56);
       tft.fillRect(x, height_per75(36), len, 6, TFT_RED);
     }
-    snprintf(buf, sizeof buf, "%d%%", p);
-    textAt(76, 90, 38, 16, TFT_CYAN, selected == 1 ? buf : "");
-    textAt(198, 90, 42, 16, TFT_CYAN, selected == 2 ? buf : "");
     prevEdge = p;
     prevSelection = selected;
   }
@@ -199,7 +208,7 @@ void setup() {
   analogReadResolution(12);
   Serial.println("TFT init at 8 MHz");
   tft.init();
-  tft.setRotation(1);
+  tft.setRotation(3); // rotate 180 degrees, retain 320x240 landscape
   Serial.println("TFT init returned");
   // The physical Centre key is GPIO17 (not a boot-strapping pin).
   otaMode = physical[2].stable; // sampled before the TFT starts
@@ -247,12 +256,12 @@ void loop() {
   static uint32_t lastDraw = 0, lastReport = 0;
   uint32_t now = millis();
   if (uint32_t(now - lastDraw) >= 100) {
-    drawBars(edge, source == NamurPot ? n : -1, c);
+    drawBars(a, b, source == NamurPot ? n : -1, c);
     lastDraw = now;
   }
   if (uint32_t(now - lastReport) >= 300) {
-    Serial.printf("mode=%s S%d=%d NMR=%d CUR_SIM=%d gain=%d request=%d%% DIR=%d PWM=%d/255%s\n",
-        mode == Manual ? "MAN" : mode == Auto ? "AUTO" : "CENTRE", selected, edge, n, c,
+    Serial.printf("mode=%s selected=S%d S1=%d S2=%d NMR=%d CUR_SIM=%d gain=%d request=%d%% DIR=%d PWM=%d/255%s\n",
+        mode == Manual ? "MAN" : mode == Auto ? "AUTO" : "CENTRE", selected, a, b, n, c,
         gain, req, commanded.direction, commanded.duty,
         mode == Centre && source == PositionUnavailable ? " FB_UNWIRED" : "");
     lastReport = now;
