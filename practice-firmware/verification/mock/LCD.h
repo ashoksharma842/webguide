@@ -5,7 +5,7 @@
 #include <map>
 #include <utility>
 enum Key {S1Key,S2Key,AutoKey,ManualKey,CentreKey,SourceKey,LeftKey,RightKey,KeyCount};
-enum {TFT_BLACK,TFT_CYAN,TFT_RED,TFT_DARKGREY,TFT_GREEN,TFT_YELLOW,TFT_WHITE,TFT_SILVER,TL_DATUM,MC_DATUM,MR_DATUM};
+enum {TFT_BLACK,TFT_CYAN,TFT_RED,TFT_DARKGREY,TFT_GREEN,TFT_YELLOW,TFT_WHITE,TFT_SILVER,TL_DATUM,MC_DATUM,MR_DATUM,ML_DATUM};
 extern int FreeMono9pt7b, touchX, touchY;
 struct TFT_eSPI_Button {
  int id;
@@ -22,11 +22,11 @@ struct TFT_eSPI {
  void startWrite(){}
  void endWrite(){}
  void fillRect(int x,int y,int w,int h,int color){
-  if(y==92 && h==58)beams[x<150?0:1]=0;
-  if(y==100 && h==23 && w==2){
+  if(y==74 && h==49)beams[0]=beams[1]=0;
+  if(y==84 && h==28 && w==2){
     assert(color!=TFT_BLACK);
-    int side=x<150?0:1, first=side?186:59;
-    assert(x>=first&&x<=first+72&&(x-first)%8==0);
+    int side=x<150?0:1, first=side?236:29;
+    assert(x>=first&&x<=first+54&&(x-first)%6==0);
     ++beams[side];
   }
   pixel(x,y);pixel(x+w-1,y+h-1);
@@ -59,7 +59,8 @@ struct TFT_eSPI {
  void drawString(const char* s,int x,int y,int font){
    const int w=textWidth(s,font);
    const int l=datum==MC_DATUM?x-w/2:datum==MR_DATUM?x-w:x;
-   assert(l>=0&&l+w<=320);
+   const int top=(datum==TL_DATUM)?y:y-(font==2?8:4);
+   assert(l>=0&&l+w<=320&&top>=0&&top+(font==2?16:8)<=240);
    if(datum==MC_DATUM&&(x==40||x==120||x==200||x==280)&&y>=152&&y<=173){
      const int center=x;
      assert(!freeFont&&font==2&&w<=64&&l>=center-34&&l+w<=center+34);

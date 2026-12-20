@@ -2,6 +2,10 @@
 
 Reconstructed in order from the saved source archives; dates and hashes are not the original development history. Release tags identify the recovered snapshots.
 
+## 1.3.3 — Implement the approved ekr 500-style screen
+
+Places the web between facing sensors and shows NMR position, guide point, gain/current and the full-width fault/status strip.
+
 ## 1.3.2 — Add commissioning settings and bench fault tests
 
 Adds sensor enable, reversal, simulated position limits and field-fault demos plus a configurable bench PWM timeout.

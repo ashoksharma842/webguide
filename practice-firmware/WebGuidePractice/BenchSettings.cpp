@@ -169,7 +169,7 @@ void draw(TFT_eSPI& t, const int raw[4]) {
     button(t,saveKey,"NEXT");button(t,backKey,"BACK");
   } else if(screen==EkrSystem) {
     label(t,10,8,"SYSTEM INFO",visual::marker());
-    label(t,10,42,"Web Guide Practice 1.3.2");
+    label(t,10,42,"Web Guide Practice 1.3.3");
     label(t,10,66,"ESP32-WROOM / 320 x 240 touch");
     label(t,10,90,"USB power only. Leave H1 unplugged.");
     label(t,10,114,"No actuator or 24 V supply connected.");

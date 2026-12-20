@@ -1,0 +1,6 @@
+WebGuide Practice 1.3.3. Classic ESP32-WROOM; Arduino ESP32 3.3.7 and default 4 MB partitions.
+App-only OTA. Keep H1 unplugged and the practice board on USB power.
+Classic ekr 500 home screen: web silhouette through S1/S2, NMR position,
+guide point, signed deviation, gain/current and a full-width status strip.
+Firmware control, alarms, stored settings and local OTA handling match 1.3.2.
+SHA-256: 0e4b68b2e48beb116e3f30b0460fd96696f21baca6c1c59c3d8d0fe973287317 (1026480 bytes).

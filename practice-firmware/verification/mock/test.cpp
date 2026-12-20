@@ -20,7 +20,7 @@ int main(int argc,char**){
  }
  adc[32]=400;adc[33]=1800;adc[35]=3000;adc[25]=1024;
  setup();waitTime(110);
- assert(mode==Manual && tft.at(312,230)=="Hold Manual for settings");
+ assert(mode==Manual && tft.at(312,225)=="HOLD MANUAL: SETTINGS");
  tapKey(RightKey);assert(pwmLog==204);release();assert(pwmLog==0);
  tap(280,228);release();assert(BenchSettings::screen==BenchSettings::Main);
  tapKey(ManualKey);waitTime(450);release();assert(BenchSettings::screen==BenchSettings::Main);
@@ -60,10 +60,10 @@ int main(int argc,char**){
  for(int i=0;i<10;++i)tap(270,104);
  tap(50,210);assert(BenchSettings::config.limit==50);
  tap(275,210);tap(265,210);assert(BenchSettings::screen==BenchSettings::Main&&pwmLog==0);
- assert(tft.at(312,230)=="Hold Manual for settings");
- assert(tft.at(143,79)=="100%"); // calibrated readout restored after leaving settings
+ assert(tft.at(312,225)=="HOLD MANUAL: SETTINGS");
+ assert(tft.at(54,132)=="100%"); // calibrated readout restored after leaving settings
  adc[25]=2200;waitTime(20);assert(pwmLog==0&&BenchSettings::trip.latched);
- assert(tft.at(8,226)=="OVER CURRENT"); // annunciates even with no jog
+ assert(tft.at(8,225)=="OVER CURRENT"); // annunciates even with no jog
  tapKey(RightKey);assert(pwmLog==0);
  adc[25]=1200;waitTime(20);assert(pwmLog==0&&BenchSettings::trip.latched);
  release();pins[16]=LOW;waitTime(settingsHoldMs+40);
@@ -72,7 +72,7 @@ int main(int argc,char**){
  adc[25]=2400;tap(150,210);assert(BenchSettings::trip.latched);
  adc[25]=1200;tap(150,210);assert(!BenchSettings::trip.latched&&pwmLog==0);
  tap(275,210);tap(265,210);assert(pwmLog==0);
- tapKey(AutoKey);assert(mode==Auto&&tft.at(312,230).empty());
+ tapKey(AutoKey);assert(mode==Auto&&tft.at(312,225)=="ARROWS SET GAIN");
  adc[32]=1800;waitTime(60);
  const int base=activeGain(), before=pwmLog;
  tapKey(RightKey);assert(activeGain()==base+1&&pwmLog>before);
@@ -80,13 +80,13 @@ int main(int argc,char**){
  assert(mode==Auto&&activeGain()==base+1&&BenchSettings::guide.profiles[0].target==2048); // reboot reads saved value without entering Manual
  waitTime(1200);assert(activeGain()==base+1); // one step per tap
  Preferences::fail=true;tapKey(RightKey);assert(activeGain()==base+1&&guideSaveFailed);
- assert(tft.at(8,226)=="GAIN NOT SAVED");
+ assert(tft.at(8,225)=="GAIN NOT SAVED");
  Preferences::fail=false;
  tapKey(LeftKey);assert(activeGain()==base&&pwmLog==before);
  tapKey(LeftKey);tapKey(LeftKey);assert(activeGain()==0&&pwmLog==0);
  tapKey(ManualKey);waitTime(settingsHoldMs+60);
  assert(mode==Manual&&BenchSettings::screen==BenchSettings::Main); // starts in Auto: only selects Manual
- tapKey(CentreKey);assert(mode==Centre&&tft.at(312,230).empty());
+ tapKey(CentreKey);assert(mode==Centre&&tft.at(312,225)=="NMR: TAP TO SWAP");
  tapKey(RightKey);assert(activeGain()==2);
  BenchSettings::centreGain=1;BenchSettings::load();assert(activeGain()==2);
  release();pins[16]=LOW;waitTime(settingsHoldMs+60);
@@ -111,7 +111,7 @@ int main(int argc,char**){
  assert(BenchSettings::guide.profiles[0].target==2048);
  tap(276,210);tap(262,213);
  // Touch is single-point: a quick tap on each real icon selects both.
- tapKey(S1Key);tapKey(S2Key);assert(selected==3 && tft.at(289,11)=="BOTH");
+ tapKey(S1Key);tapKey(S2Key);assert(selected==3 && tft.at(160,65)=="S1 + S2 ACTIVE");
  tapKey(S1Key);waitTime(440);assert(selected==1);
  tapKey(S2Key);waitTime(440);assert(selected==2);
  release();
@@ -133,7 +133,7 @@ int main(int argc,char**){
  adc[33]=2000;waitTime(60);
  assert(!edgeAlarm.latched&&pwmLog>0); // transient didn't latch
  adc[33]=3500;waitTime(340);
- assert(edgeAlarm.latched&&pwmLog==0&&tft.at(8,226)=="EDGE LOST");
+ assert(edgeAlarm.latched&&pwmLog==0&&tft.at(8,225)=="EDGE LOST");
  adc[33]=2000;waitTime(80);assert(edgeAlarm.latched&&pwmLog==0);
  tapKey(ManualKey);release();assert(mode==Manual&&!edgeAlarm.latched);
  tapKey(AutoKey);assert(pwmLog>0);
@@ -145,27 +145,33 @@ int main(int argc,char**){
  tapKey(S2Key);assert(selected==3 && pwmLog>0);
  tapKey(S2Key);tapKey(ManualKey);waitTime(450);
  assert(mode==Manual && selected==3 && !sensorPick.waiting()); // mode switch cancels pending
+ // Source hitbox remains live in Centre and never overlaps sensor selection.
+ tapKey(CentreKey);tapKey(SourceKey);
+ assert(source==PositionUnavailable&&pwmLog==0&&tft.at(9,155)=="FB N/A");
+ tapKey(SourceKey);assert(source==NamurPot&&tft.at(9,155)=="NMR POS");
+ tapKey(ManualKey);release();
+ assert(home::hit(160,65)==-1&&home::hit(160,96)==-1);
  // Four native LCD states using the exact production renderer.
  TFT_eSPI screen;
  home::Display visual;
  home::State preview{Manual,2,30,0,-1,75,2211,2048,44,15,55,-1,0,false};
  visual.draw(screen,preview);
- assert(screen.at(312,230)=="Hold Manual for settings");
+ assert(screen.at(312,225)=="HOLD MANUAL: SETTINGS");
  assert(screen.beams[0]==7&&screen.beams[1]==10);
- assert(screen.at(223,145)=="GP 75%"&&screen.at(274,165)=="+4 pp");
+ assert(screen.at(219,132)=="GP75"&&screen.at(160,192)=="FROM GP +4 pp");
  preview.mode=Auto;preview.b=100;preview.measured=1802;
  visual.draw(screen,preview);
- assert(screen.beams[1]==0&&screen.at(274,165)=="-6 pp");
- assert(screen.at(312,230).empty()); // Manual help cleared in Auto
+ assert(screen.beams[1]==0&&screen.at(160,192)=="FROM GP -6 pp");
+ assert(screen.at(312,225)=="ARROWS SET GAIN"); // Manual help cleared in Auto
  preview.selected=3;preview.goal1=50;preview.alarm=3;
  visual.draw(screen,preview);
- assert(screen.at(289,11)=="BOTH"&&screen.at(96,145)=="GP 50%"&&screen.at(8,226)=="EDGE LOST");
+ assert(screen.at(160,65)=="S1 + S2 ACTIVE"&&screen.at(101,132)=="GP50"&&screen.at(8,225)=="EDGE LOST");
  preview.alarm=0;preview.measured=preview.target;
  visual.draw(screen,preview);
  visual::prefs.light=1;visual::prefs.level=60;
  visual.invalidate();visual.draw(screen,preview);
  visual::prefs=visual::Prefs{};
- assert(screen.at(8,226)=="USB BENCH"&&screen.at(274,165)=="+0 pp");
+ assert(screen.at(35,225)=="BENCH OK"&&screen.at(160,192)=="FROM GP +0 pp");
 
  for(int i=0;i<=10;++i){
    int a=0,b=0;
@@ -195,17 +201,17 @@ int main(int argc,char**){
  tap(276,210);tap(276,210);tap(265,210);
  assert(selected==2);
  tapKey(S1Key);waitTime(460);assert(selected==2);
- adc[35]=4095;tapKey(RightKey);assert(pwmLog==0&&tft.at(8,226)=="RIGHT LIMIT");
+ adc[35]=4095;tapKey(RightKey);assert(pwmLog==0&&tft.at(8,225)=="RIGHT LIMIT");
  tapKey(LeftKey);assert(pwmLog==204);release();
  adc[35]=2048;tapKey(RightKey);waitTime(5050);
- assert(pwmLog==0&&runTimer.latched==1&&tft.at(8,226)=="MOTOR TIMEOUT");
+ assert(pwmLog==0&&runTimer.latched==1&&tft.at(8,225)=="MOTOR TIMEOUT");
  tapKey(RightKey);assert(pwmLog==0);
  tapKey(LeftKey);assert(pwmLog==204&&runTimer.latched==0);release();
  const char* expected[]={"24 V RANGE","INTERLOCK","PANEL LOCK","PANEL LINK LOST","S3 LINE LOST","MOTOR DRIVER FAULT"};
  for(int i=0;i<6;++i){
    tapKey(ManualKey);waitTime(settingsHoldMs+70);tap(160,212);tap(75,105);
    tap(130,54+i*24);
-   assert(BenchSettings::demo==8+i&&tft.at(8,226)==expected[i]&&pwmLog==0);
+   assert(BenchSettings::demo==8+i&&tft.at(8,225)==expected[i]&&pwmLog==0);
    tapKey(AutoKey);tapKey(RightKey);assert(mode==Manual&&pwmLog==0);
    tapKey(ManualKey);release();assert(!BenchSettings::demo&&pwmLog==0);
  }
