@@ -28,7 +28,10 @@ int main(int argc,char**){
  tap(ManualKey,0);waitTime(settingsHoldMs-40);assert(BenchSettings::screen==BenchSettings::Main);
  waitTime(60);assert(BenchSettings::screen==BenchSettings::Menu&&pwmLog==0);
  waitTime(1200);assert(BenchSettings::screen==BenchSettings::Menu); // held touch not a menu action
- tap(56,122);assert(BenchSettings::screen==BenchSettings::Sensors);
+ assert(tft.at(40,162)=="Sensors"&&tft.at(120,154)=="Guide"&&tft.at(120,171)=="point");
+ assert(tft.at(200,154)=="Material"&&tft.at(200,171)=="teach");
+ assert(tft.at(280,154)=="Max"&&tft.at(280,171)=="current");
+ tap(40,162);assert(BenchSettings::screen==BenchSettings::Sensors); // tapping caption works
  assert(tft.at(137,54)==" 400"&&tft.at(137,80)=="1800"&&tft.at(137,106)=="3000"&&tft.at(137,132)=="1024");
  pins[5]=LOW;waitTime(40);assert(mode==Manual&&pwmLog==0);pins[5]=HIGH;waitTime(40);
  tap(34,212);assert(BenchSettings::config.sensor[0].lo==400);

@@ -306,7 +306,7 @@ void paintHome() {
   drawnHeld = -2;
   showHomeStatus = true;
   tft.fillScreen(TFT_BLACK);
-  tft.setFreeFont(&FreeMono9pt7b);
+  tft.setTextFont(1); // compact built-in font, no inherited FreeMono glyph widths
   height = tft.height(); width = tft.width();
   drawButtons(keys);
   textAt(2, 0, 40, 15, TFT_WHITE, "CUR");

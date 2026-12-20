@@ -1,0 +1,11 @@
+WebGuidePractice 1.2.7 — classic ESP32 practice board only.
+Install the app-only binary using the existing Wi-Fi QR and OTA page.
+USB power only; keep H1 unplugged.
+
+Settings captions are measured and split across two lines where needed:
+Sensors, Guide Point, Material Teach, and Max Current. Tap either the
+icon or its caption. Use the compact built-in font for main display
+text, and shorter instructions on the settings pages.
+
+No changes to guide profiles, calibration, ADC, alarms, control, or OTA.
+The mock renderer checks all caption positions with the TFT font widths.

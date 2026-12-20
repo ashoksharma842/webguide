@@ -2,6 +2,10 @@
 
 Reconstructed in order from the saved source archives; dates and hashes are not the original development history. Release tags identify the recovered snapshots.
 
+## 1.2.7 — Fix clipped settings captions
+
+Measures and wraps captions and uses compact fonts to prevent overlapping labels.
+
 ## 1.2.6 — Add material teaching, guide points and edge-loss alarm
 
 Adds per-profile teachable guide points, clear/covered calibration and a bench EDGE LOST trip.
