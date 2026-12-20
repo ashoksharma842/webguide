@@ -9,7 +9,7 @@ using namespace bench;
 Screen screen = Main;
 Config config;
 GuideConfig guide;
-bool guideDirty=false;
+uint16_t centreGain=1;
 CurrentTrip trip;
 namespace {
 int row = 0, pendingLimit = 0, editProfile=0, materialSensor=0, pendingTarget=2048, capturedClear=-1;
@@ -156,10 +156,20 @@ void load() {
       candidate.valid()) config=candidate;
   if (prefs.getBytesLength("guide-v1")==sizeof g &&
       prefs.getBytes("guide-v1",&g,sizeof g)==sizeof g && g.valid()) guide=g;
+  uint16_t c;
+  if(prefs.getBytesLength("centre-gain")==sizeof c &&
+     prefs.getBytes("centre-gain",&c,sizeof c)==sizeof c && c<=gainMax) centreGain=c;
 }
-bool saveGuide() {
-  if(!persistGuide(guide))return false;
-  guideDirty=false;
+bool saveGuide(const GuideConfig& next) {
+  if(!next.valid()||!persistGuide(next))return false;
+  guide=next;
+  return true;
+}
+bool saveCentreGain(uint16_t value) {
+  Preferences prefs;
+  if(value>gainMax || !prefs.begin("wg-bench-cfg",false) ||
+     prefs.putBytes("centre-gain",&value,sizeof value)!=sizeof value)return false;
+  centreGain=value;
   return true;
 }
 void open(TFT_eSPI& t) {
@@ -191,7 +201,7 @@ void tap(TFT_eSPI& t, int x, int y, const int raw[4]) {
     } else if(saveKey.hit(x,y)) {
       GuideConfig next=guide;next.profiles[editProfile].target=pendingTarget;
       if(!persistGuide(next)){message(t,"Not saved; settings unchanged",TFT_RED);return;}
-      guide=next;guideDirty=false;draw(t,raw);message(t,"Guide point saved",TFT_GREEN);
+      guide=next;draw(t,raw);message(t,"Guide point saved",TFT_GREEN);
     }
   } else if(screen==MaterialSetup) {
     if (backKey.hit(x,y)) {screen=Menu;draw(t,raw);return;}
@@ -211,7 +221,7 @@ void tap(TFT_eSPI& t, int x, int y, const int raw[4]) {
       if(!m.ready()){message(t,"Too little change: need 128 counts.",TFT_RED);return;}
     }
     if(!persistGuide(next)){message(t,"Not saved; settings unchanged",TFT_RED);return;}
-    guide=next;guideDirty=false;capturedClear=-1;
+    guide=next;capturedClear=-1;
     draw(t,raw);message(t,reset?"Material setup reset":"Saved. Edge-loss alarm armed.",TFT_GREEN);
   } else if (screen==Sensors) {
     if (backKey.hit(x,y)) {screen=Menu;draw(t,raw);return;}

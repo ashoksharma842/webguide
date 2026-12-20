@@ -2,6 +2,10 @@
 
 Reconstructed in order from the saved source archives; dates and hashes are not the original development history. Release tags identify the recovered snapshots.
 
+## 1.2.9 — Persist gain per tap and show ten sensor beams
+
+Saves gain immediately for the active profile and shows beam coverage and guide-point markers.
+
 ## 1.2.8 — Select both sensors without a dedicated button
 
 Uses a physical two-button chord or successive touchscreen taps to select S1 + S2.

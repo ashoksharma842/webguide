@@ -8,6 +8,7 @@
 #include "BenchSettings.h"
 #include "UiIcons.h"
 #include "SensorPick.h"
+#include "SensorDisplay.h"
 
 using namespace bench;
 TFT_eSPI tft;
@@ -32,14 +33,13 @@ PhysicalKey physical[] = {
 };
 Mode mode = Manual;
 Source source = NamurPot;
-int selected = 1, centreGain = 1;
+int selected = 1;
 EdgeAlarm edgeAlarm;
 SensorPick sensorPick;
 void applySensorPick(int picked){if(picked)selected=picked;}
 bool guideSaveFailed = false;
-bool saveAttempted = false;
 int activeGain() {
-  return mode==Centre ? centreGain : BenchSettings::guide.profiles[indexFor(selected)].gain;
+  return mode==Centre ? BenchSettings::centreGain : BenchSettings::guide.profiles[indexFor(selected)].gain;
 }
 bool otaMode = false;
 bool pwmOK = false, touchLocked = true, idleStarted = false;
@@ -88,43 +88,72 @@ void textAt(int x, int y, int w, int h, uint16_t ink, const char* str) {
   tft.setTextColor(ink, TFT_BLACK);
   tft.drawString(str, x, y, 1);
 }
-void drawBars(int a, int b, int measured, int centre, int ampsRaw) {
+void drawSensorSlot(int sensor,int coverage,int gp) {
+  const bool right=sensor==2;
+  const int first=right?193:61, spacing=7, last=first+(beamCount-1)*spacing;
+  tft.startWrite();
+  tft.fillRect(first-4,102,last-first+9,53,TFT_BLACK);
+  for(int i=0;i<beamCount;++i) {
+    if(visibleBeam(right,i,coverage)) {
+      const int x=first+i*spacing;
+      tft.fillRect(x,105,2,29,gp>=0?TFT_CYAN:TFT_SILVER);
+    }
+  }
+  if(gp>=0){
+    const int x=guideMarkX(right,first,last,gp);
+    tft.fillTriangle(x,136,x-3,142,x+3,142,TFT_YELLOW);
+    char text[15];
+    snprintf(text,sizeof text,"GP %d%%",gp);
+    textAt(first+11,145,51,8,TFT_YELLOW,text);
+  }
+  tft.endWrite();
+}
+
+void drawBars(int a, int b, int measured, int target, int centre, int ampsRaw) {
   static int prevEdge = -1, prevSelection = -1, prevCentre = -2, prevCur = -1, prevGain = -1;
-  static int prevS1 = -1, prevS2 = -1;
+  static int prevS1=-1, prevS2=-1, prevBeams1=-1, prevBeams2=-1;
+  static int prevGp1=-2, prevGp2=-2, prevTarget=-1;
   static unsigned previousEpoch = 0;
   if (previousEpoch != screenEpoch) {
     prevEdge=prevSelection=prevS1=prevS2=prevCur=prevGain=-1;
-    prevCentre=-2;
+    prevCentre=prevGp1=prevGp2=-2;
+    prevTarget=prevBeams1=prevBeams2=-1;
     previousEpoch=screenEpoch;
   }
   char buf[20];
   const int s1Pct = percent(a), s2Pct = percent(b);
   const int p = percent(measured), c = percent(ampsRaw);
+  const int target1=goalForSensor(selected,1,target,a,b);
+  const int target2=goalForSensor(selected,2,target,a,b);
+  const int gp1=target1<0?-1:percent(target1), gp2=target2<0?-1:percent(target2);
+
   const int gain=activeGain();
-  if (s1Pct != prevS1 || selected != prevSelection) {
-    snprintf(buf, sizeof buf, "%d%%", s1Pct);
-    textAt(76, 90, 38, 16, selected != 2 ? TFT_CYAN : TFT_WHITE, buf);
-    prevS1 = s1Pct;
+  if(s1Pct!=prevS1 || selected!=prevSelection){
+    snprintf(buf,sizeof buf,"%d%%",s1Pct);
+    textAt(76,90,38,10,selected!=2?TFT_CYAN:TFT_WHITE,buf);
+    prevS1=s1Pct;
   }
-  if (s2Pct != prevS2 || selected != prevSelection) {
-    snprintf(buf, sizeof buf, "%d%%", s2Pct);
-    textAt(198, 90, 42, 16, selected != 1 ? TFT_CYAN : TFT_WHITE, buf);
-    prevS2 = s2Pct;
+  if(s2Pct!=prevS2 || selected!=prevSelection){
+    snprintf(buf,sizeof buf,"%d%%",s2Pct);
+    textAt(198,90,42,10,selected!=1?TFT_CYAN:TFT_WHITE,buf);
+    prevS2=s2Pct;
+  }
+  const int cut1=coveredBeams(s1Pct), cut2=coveredBeams(s2Pct);
+  if(cut1!=prevBeams1 || gp1!=prevGp1 || selected!=prevSelection){
+    drawSensorSlot(1,s1Pct,gp1);prevBeams1=cut1;prevGp1=gp1;
+  }
+  if(cut2!=prevBeams2 || gp2!=prevGp2 || selected!=prevSelection){
+    drawSensorSlot(2,s2Pct,gp2);prevBeams2=cut2;prevGp2=gp2;
   }
   int f = centre < 0 ? -1 : percent(centre);
-  if (p != prevEdge || selected != prevSelection) {
-    int len = width_per100(25) * p / 100;
-    tft.fillRect(width_per100(21), height_per75(36), width_per100(60), 6, TFT_BLACK);
-    if (selected == 3) {
-      const int bx=160+(p-50)*2;
-      tft.fillRect(159,height_per75(36),2,6,TFT_WHITE);
-      tft.fillRect(bx-1,height_per75(36),3,6,TFT_RED);
-    } else if (len) {
-      int x = selected == 1 ? width_per100(46) - len : width_per100(56);
-      tft.fillRect(x, height_per75(36), len, 6, TFT_RED);
-    }
-    prevEdge = p;
-    prevSelection = selected;
+  if (p!=prevEdge || target!=prevTarget || selected!=prevSelection) {
+    // Signed deviation in the gap, clear of both beam fields.
+    tft.fillRect(132,115,56,8,TFT_BLACK);
+    tft.fillRect(134,118,52,2,TFT_DARKGREY);
+    tft.fillRect(159,115,2,8,TFT_WHITE);
+    const int dx=clamp((measured-target)*25/2048,-25,25);
+    tft.fillRect(159+dx,116,3,6,dx==0?TFT_GREEN:TFT_RED);
+    prevEdge=p;prevTarget=target;prevSelection=selected;
   }
   if (f != prevCentre) {
     int maxW = width_per100(50);
@@ -177,7 +206,7 @@ void setMode(Mode next) {
   mode = next;
   sensorPick.cancel();
   edgeAlarm.pending=false;
-  if(next==Manual) {edgeAlarm.reset(); saveAttempted=false;}
+  if(next==Manual) edgeAlarm.reset();
   touchManualHold = physicalManualHold = false;
   touchLocked = true;
   idleStarted = false;
@@ -185,11 +214,18 @@ void setMode(Mode next) {
   writeDrive(sequencer.step(0, millis()));
 }
 void changeGain(int delta) {
-  if(mode==Centre) { centreGain=clamp(centreGain+delta,0,gainMax);return; }
-  if(mode!=Auto)return;
-  auto& p=BenchSettings::guide.profiles[indexFor(selected)];
-  int next=clamp(p.gain+delta,0,gainMax);
-  if(next!=p.gain){p.gain=next;BenchSettings::guideDirty=true;}
+  if(mode!=Auto && mode!=Centre)return;
+  const int before=activeGain(), next=clamp(before+delta,0,gainMax);
+  if(next==before)return;
+  // Bench outputs are quiesced before the flash write. On failure, keep
+  // the old value instead of presenting a change that was not saved.
+  writeDrive(sequencer.step(0,millis()));
+  if(mode==Centre) guideSaveFailed=!BenchSettings::saveCentreGain(next);
+  else {
+    GuideConfig copy=BenchSettings::guide;
+    copy.profiles[indexFor(selected)].gain=next;
+    guideSaveFailed=!BenchSettings::saveGuide(copy);
+  }
 }
 void action(Key k) {
   switch (k) {
@@ -354,11 +390,6 @@ void loop() {
   if(guide.material[0].ready()) a=guide.material[0].coverage(rawAdc[0]);
   if(guide.material[1].ready()) b=guide.material[1].coverage(rawAdc[1]);
   int jog = heldKey == LeftKey ? -1 : heldKey == RightKey ? 1 : 0;
-  if(mode==Manual && BenchSettings::guideDirty && !saveAttempted && !touchLocked && !jog && !commanded.duty){
-    saveAttempted=true;
-    guideSaveFailed=!BenchSettings::saveGuide();
-  }
-  if(!BenchSettings::guideDirty) guideSaveFailed=false;
   int req=demand(mode,edge,n,source,activeGain(),jog);
   if(mode==Auto) {
     if(sensorPick.waiting()) {
@@ -390,19 +421,13 @@ void loop() {
     drawMode(ManualKey, mode == Manual);
     drawMode(CentreKey, mode == Centre);
   }
-  static bool lastDirty=false;
-  if(freshlyDrawn || lastMode!=mode || lastDirty!=BenchSettings::guideDirty) {
-    textAt(183,230,133,10,TFT_WHITE,mode==Manual?"HOLD HAND: SETTINGS":
-           mode==Auto&&BenchSettings::guideDirty?"MANUAL TO SAVE GAIN":"");
-    lastDirty=BenchSettings::guideDirty;
+  if(freshlyDrawn || lastMode!=mode) {
+    textAt(183,230,133,10,TFT_WHITE,mode==Manual?"HOLD HAND: SETTINGS":"");
   }
   if (freshlyDrawn || lastSelected != selected) {
     displaySensor(1, selected != 2 ? TFT_CYAN : TFT_SILVER);
     displaySensor(2, selected != 1 ? TFT_CYAN : TFT_SILVER);
     textAt(137,69,49,10,TFT_CYAN,selected==3?"BOTH":"");
-    char label[24];
-    snprintf(label,sizeof label,"GP %d%%",percent(profile.target));
-    textAt(132,136,70,12,TFT_WHITE,label);
   }
   if (freshlyDrawn || lastSource != source || lastMode != mode) {
     drawKey(SourceKey, TFT_GREEN, mode != Centre ? "F/N" : source == NamurPot ? "NMR" : "FB");
@@ -416,7 +441,7 @@ void loop() {
   static uint32_t lastDraw = 0, lastReport = 0;
   uint32_t now = millis();
   if (freshlyDrawn || uint32_t(now - lastDraw) >= 100) {
-    drawBars(a, b, edge, source == NamurPot ? n : -1, c);
+    drawBars(a, b, edge, profile.target, source == NamurPot ? n : -1, c);
     lastDraw = now;
   }
   if (uint32_t(now - lastReport) >= 300) {

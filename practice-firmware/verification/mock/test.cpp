@@ -63,16 +63,22 @@ int main(int argc,char**){
  adc[32]=1800;waitTime(60);
  const int base=activeGain(), before=pwmLog;
  tap(RightKey,0);assert(activeGain()==base+1&&pwmLog>before);
+ BenchSettings::guide=bench::GuideConfig{};BenchSettings::load();
+ assert(mode==Auto&&activeGain()==base+1); // reboot reads saved value without entering Manual
  waitTime(1200);assert(activeGain()==base+1); // one step per tap
+ Preferences::fail=true;tap(RightKey,0);assert(activeGain()==base+1&&guideSaveFailed);
+ assert(tft.at(10,230)=="GAIN NOT SAVED");
+ Preferences::fail=false;
  tap(LeftKey,0);assert(activeGain()==base&&pwmLog==before);
  tap(LeftKey,0);tap(LeftKey,0);assert(activeGain()==0&&pwmLog==0);
  tap(ManualKey,0);waitTime(settingsHoldMs+60);
  assert(mode==Manual&&BenchSettings::screen==BenchSettings::Main); // starts in Auto: only selects Manual
  tap(CentreKey,0);assert(mode==Centre&&tft.at(183,230).empty());
+ tap(RightKey,0);assert(activeGain()==2);
+ BenchSettings::centreGain=1;BenchSettings::load();assert(activeGain()==2);
  release();pins[16]=LOW;waitTime(settingsHoldMs+60);
  assert(mode==Manual&&BenchSettings::screen==BenchSettings::Main); // physical press from Centre too
  pins[16]=HIGH;waitTime(125);
- assert(!BenchSettings::guideDirty);
  BenchSettings::guide=bench::GuideConfig{};
  BenchSettings::load();
  assert(BenchSettings::guide.profiles[0].gain==0 && BenchSettings::guide.profiles[1].gain==1);
@@ -116,7 +122,7 @@ int main(int argc,char**){
  adc[33]=3500;waitTime(340);
  assert(edgeAlarm.latched&&pwmLog==0&&tft.at(10,230)=="EDGE LOST");
  adc[33]=2000;waitTime(80);assert(edgeAlarm.latched&&pwmLog==0);
- tap(ManualKey,0);release();assert(mode==Manual&&!edgeAlarm.latched&&!BenchSettings::guideDirty);
+ tap(ManualKey,0);release();assert(mode==Manual&&!edgeAlarm.latched);
  tap(AutoKey,0);assert(pwmLog>0);
  BenchSettings::guide=bench::GuideConfig{};BenchSettings::load();
  assert(BenchSettings::guide.profiles[2].target==1844 && BenchSettings::guide.profiles[2].gain==2 &&
@@ -126,7 +132,21 @@ int main(int argc,char**){
  tap(S2Key,0);assert(selected==3 && pwmLog>0);
  tap(S2Key,0);tap(ManualKey,0);waitTime(450);
  assert(mode==Manual && selected==3 && !sensorPick.waiting()); // mode switch cancels pending
+ // Scan slot rendering: clear = ten beams, 30% = seven, full = none.
+ drawSensorSlot(1,30,50);drawSensorSlot(2,0,75);
+ assert(tft.beams[0]==7&&tft.beams[1]==10);
+ assert(tft.at(72,145)=="GP 50%"&&tft.at(204,145)=="GP 75%");
+ drawSensorSlot(2,100,-1);assert(tft.beams[1]==0&&tft.at(204,145).empty());
+ for(int i=0;i<=10;++i){
+   int a=0,b=0;
+   for(int x=0;x<10;++x){a+=bench::visibleBeam(false,x,i*10);b+=bench::visibleBeam(true,x,i*10);}
+   assert(a==10-i&&b==10-i);
+ }
+ assert(!bench::visibleBeam(true,0,10)&&bench::visibleBeam(false,0,10));
+ assert(bench::goalForSensor(1,2,1234,1000,2500)==-1);
+ assert(bench::goalForSensor(3,1,2148,1700,1900)==1900);
+ assert(bench::goalForSensor(3,2,2148,1700,1900)==1700);
  bench::SensorPick pick;
  assert(!pick.touch(2,UINT32_MAX-99) && pick.touch(1,25)==3); // millis wraps safely
- puts("Sensor chords and touch pairs; guide settings, alarms and persistence passed");
+ puts("Ten-beam graphics, guide markers, instant gain save and UI regressions passed");
 }

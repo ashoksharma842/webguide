@@ -1,0 +1,15 @@
+WebGuidePractice 1.2.9 — classic ESP32 practice board only.
+Use USB power with H1 unplugged. Install app-only .bin via existing Wi-Fi QR.
+
+- Gain saves on each accepted +/- tap in Auto (per S1, S2, dual profile)
+  and Centre (separate). No trip to Manual and no hold-to-repeat.
+  If flash saving fails, the prior value stays and GAIN NOT SAVED appears.
+- Each sensor outline shows ten vertical optical beams. At 0% all
+  ten show, at 30% seven show, and at 100% none show. S1 and S2 are mirrored.
+- The yellow GP marker and percent appear inside each active sensor.
+  In dual mode the two markers show the target edge pair for the live
+  average beam coverage; the saved target remains one difference.
+- Existing stored profiles and settings remain intact. OTA, sensor
+  selection, ADC scaling, and alarm rules have not changed.
+
+Build and host tests passed; verify the graphical layout on the real LCD.

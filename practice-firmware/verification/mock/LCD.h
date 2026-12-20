@@ -16,9 +16,19 @@ struct TFT_eSPI_Button {
 struct TFT_eSPI {
  int rotation=0, datum=TL_DATUM;
  bool freeFont=false;
+ int beams[2]={0,0};
  std::map<std::pair<int,int>, std::string> text;
  void init(){}
- void fillRect(int x,int y,int w,int h,int){
+ void startWrite(){}
+ void endWrite(){}
+ void fillRect(int x,int y,int w,int h,int color){
+  if(y==102 && h==53)beams[x<150?0:1]=0;
+  if(y==105 && h==29 && w==2){
+    assert(color==TFT_CYAN||color==TFT_SILVER);
+    int side=x<150?0:1, first=side?193:61;
+    assert(x>=first&&x<=first+63&&(x-first)%7==0);
+    ++beams[side];
+  }
   for(auto i=text.begin();i!=text.end();){
    auto p=i->first;
    if(p.first>=x && p.first<x+w && p.second>=y && p.second<y+h) i=text.erase(i);

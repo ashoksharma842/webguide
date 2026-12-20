@@ -1,5 +1,5 @@
 #pragma once
-#define WG_VERSION "1.2.8"
+#define WG_VERSION "1.2.9"
 namespace BenchOTA {
  extern unsigned started,calls;
  inline void start(TFT_eSPI&){++started;}
