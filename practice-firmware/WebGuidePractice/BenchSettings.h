@@ -47,10 +47,7 @@ struct Rect {
   int x,y,w,h;
   bool hit(int px,int py) const { return px>=x && px<x+w && py>=y && py<y+h; }
 };
-constexpr Rect settingsKey{245,217,72,20};
-inline bool settingsAvailable(Mode mode, int x, int y) {
-  return mode==Manual && settingsKey.hit(x,y);
-}
+constexpr uint32_t settingsHoldMs = 1000;
 }
 
 class TFT_eSPI;
@@ -63,5 +60,4 @@ void load();
 void open(TFT_eSPI& tft);
 void tap(TFT_eSPI& tft, int x, int y, const int raw[4]);
 void live(TFT_eSPI& tft, const int raw[4]);
-void homeButton(TFT_eSPI& tft, bool visible);
 }

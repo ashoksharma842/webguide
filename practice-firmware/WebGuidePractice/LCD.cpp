@@ -76,9 +76,6 @@ void drawButtons(TFT_eSPI_Button key[])
   
   key[0].drawButton(false, "S1");
   key[1].drawButton(false, "S2");
-  key[2].drawButton(false, "A");
-  key[3].drawButton(false, "M");
-  key[4].drawButton(false, "C");
   key[5].drawButton(false, "F/N");
   key[6].drawButton(false, "<");
   key[7].drawButton(false, ">");

@@ -2,6 +2,10 @@
 
 Reconstructed in order from the saved source archives; dates and hashes are not the original development history. Release tags identify the recovered snapshots.
 
+## 1.2.5 — Add mode icons and hold-Manual settings
+
+Adds Auto, Manual and Centre icons; a long press in Manual opens tiled Settings. Auto arrows adjust gain.
+
 ## 1.2.4 — Show ADC counts and simulate overcurrent
 
 Adds on-screen raw ADC readings, sensor calibration, and a latching threshold test using the CURRENT pot.

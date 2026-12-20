@@ -6,6 +6,7 @@
 #include "Control.h"
 #include "BenchOTA.h"
 #include "BenchSettings.h"
+#include "UiIcons.h"
 
 using namespace bench;
 TFT_eSPI tft;
@@ -35,6 +36,8 @@ bool otaMode = false;
 bool pwmOK = false, touchLocked = true, idleStarted = false;
 int heldKey = -1, drawnHeld = -2;
 uint32_t idleSince = 0;
+bool touchManualHold = false, physicalManualHold = false;
+uint32_t touchManualSince = 0, physicalManualSince = 0;
 Drive commanded = {0, 0};
 Sequencer sequencer;
 int rawAdc[4] = {};
@@ -137,9 +140,27 @@ void drawBars(int a, int b, int centre, int ampsRaw) {
   }
 }
 
+void drawMode(Key k, bool active) {
+  const int x = width_per100(k == AutoKey ? 29 : k == ManualKey ? 45 : 61);
+  const int y = height_per75(8), w = width_per100(12), h = height_per75(10);
+  const uint16_t bg = active ? TFT_YELLOW : TFT_CYAN;
+  tft.fillRoundRect(x,y,w,h,4,bg);
+  ui::drawIcon(tft,k == AutoKey ? ui::Icon::Auto : k == ManualKey ? ui::Icon::Hand : ui::Icon::Centre,
+               x+(w-24)/2,y+(h-24)/2,1,TFT_BLACK,bg);
+}
+void openManualSettings() {
+  touchManualHold = physicalManualHold = false;
+  touchLocked = true;
+  idleStarted = false;
+  heldKey = -1;
+  writeDrive(sequencer.step(0, millis()));
+  BenchSettings::open(tft);
+}
+
 void setMode(Mode next) {
   if (mode == next) return;
   mode = next;
+  touchManualHold = physicalManualHold = false;
   touchLocked = true;
   idleStarted = false;
   heldKey = -1;
@@ -165,14 +186,27 @@ void readKeys() {
   bool acceptedMode = false;
   for (auto& k : physical) {
     bool raw = digitalRead(k.pin) == LOW;
+    if (k.action == ManualKey && !raw) physicalManualHold = false;
     if (raw != k.raw) { k.raw = raw; k.changed = now; }
     if (k.stable != k.raw && uint32_t(now - k.changed) >= 25) {
       k.stable = k.raw;
       if (!k.stable || BenchSettings::screen != BenchSettings::Main) continue;
       bool isMode = k.action == ManualKey || k.action == AutoKey || k.action == CentreKey;
-      if (!isMode || !acceptedMode) action(k.action);
+      if (!isMode || !acceptedMode) {
+        if (k.action == ManualKey && mode == Manual) {
+          physicalManualHold = true;
+          physicalManualSince = now;
+        }
+        action(k.action);
+      }
       if (isMode) acceptedMode = true;
     }
+  }
+
+  if (physicalManualHold && mode == Manual && BenchSettings::screen == BenchSettings::Main &&
+      uint32_t(now - physicalManualSince) >= settingsHoldMs) {
+    openManualSettings();
+    return;
   }
 
   uint16_t x = 0, y = 0;
@@ -180,6 +214,11 @@ void readKeys() {
   int hit = -1;
   if (valid && BenchSettings::screen == BenchSettings::Main) for (int i = 0; i < KeyCount; ++i) {
     if (keys[i].contains(x, y)) { hit = i; break; }
+  }
+  if (hit != ManualKey || mode != Manual || acceptedMode) touchManualHold = false;
+  if (touchManualHold && uint32_t(now - touchManualSince) >= settingsHoldMs) {
+    openManualSettings();
+    return;
   }
   // Discard a jog immediately if touch is lost or the finger slides away.
   // Require a clean lift before allowing another touchscreen command.
@@ -196,12 +235,12 @@ void readKeys() {
       heldKey = -1;
       BenchSettings::tap(tft, x, y, rawAdc);
       if (BenchSettings::screen == BenchSettings::Main) paintHome();
-    } else if (settingsAvailable(mode, x, y)) {
-      heldKey = -1;
-      writeDrive(sequencer.step(0, millis()));
-      BenchSettings::open(tft);
     } else {
       heldKey = hit;
+      if (hit == ManualKey && mode == Manual) {
+        touchManualHold = true;
+        touchManualSince = now;
+      }
       if (hit >= 0) action(static_cast<Key>(hit));
     }
   }
@@ -278,7 +317,7 @@ void loop() {
   static bool wasTripped = false;
   const bool tripped = BenchSettings::trip.latched;
   if (showHomeStatus || wasTripped != tripped) {
-    textAt(81, 226, 160, 14, !pwmOK || tripped ? TFT_RED : TFT_WHITE,
+    textAt(10, 230, 160, 10, !pwmOK || tripped ? TFT_RED : TFT_WHITE,
            !pwmOK ? "PWM ERROR" : tripped ? "OVER CURRENT" : "USB BENCH " WG_VERSION);
     wasTripped = tripped;
     showHomeStatus = false;
@@ -288,10 +327,10 @@ void loop() {
   const bool freshlyDrawn = lastEpoch != screenEpoch;
   lastEpoch = screenEpoch;
   if (freshlyDrawn || lastMode != mode) {
-    BenchSettings::homeButton(tft, mode == Manual);
-    drawKey(AutoKey, mode == Auto ? TFT_YELLOW : TFT_CYAN, "A");
-    drawKey(ManualKey, mode == Manual ? TFT_YELLOW : TFT_CYAN, "M");
-    drawKey(CentreKey, mode == Centre ? TFT_YELLOW : TFT_CYAN, "C");
+    drawMode(AutoKey, mode == Auto);
+    drawMode(ManualKey, mode == Manual);
+    drawMode(CentreKey, mode == Centre);
+    textAt(183,230,133,10,TFT_WHITE,mode==Manual ? "HOLD HAND: SETTINGS" : "");
   }
   if (freshlyDrawn || lastSelected != selected) {
     displaySensor(1, selected == 1 ? TFT_CYAN : TFT_SILVER);

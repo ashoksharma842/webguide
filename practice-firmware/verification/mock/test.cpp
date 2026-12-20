@@ -17,14 +17,18 @@ int main(int argc,char**){
   assert(tft.rotation==3&&BenchOTA::started==1&&BenchOTA::calls>0&&adcReads==0&&pwmLog==0);
   puts("OTA mode bypasses analog and motor control");return 0;
  }
- assert(bench::settingsAvailable(Manual,245,217));
- assert(!bench::settingsAvailable(Auto,245,217)&&!bench::settingsAvailable(Centre,245,217));
  adc[32]=400;adc[33]=1800;adc[35]=3000;adc[25]=1024;
  setup();waitTime(110);
- assert(mode==Manual && tft.at(281,227)=="SETTINGS");
+ assert(mode==Manual && tft.at(183,230)=="HOLD HAND: SETTINGS");
  tap(RightKey,0);assert(pwmLog==204);release();assert(pwmLog==0);
- tap(280,228);assert(BenchSettings::screen==BenchSettings::Menu&&pwmLog==0);
- tap(150,74);assert(BenchSettings::screen==BenchSettings::Sensors);
+ tap(280,228);release();assert(BenchSettings::screen==BenchSettings::Main);
+ tap(ManualKey,0);waitTime(450);release();assert(BenchSettings::screen==BenchSettings::Main);
+ tap(ManualKey,0);waitTime(500);touchX=CentreKey;waitTime(900);
+ assert(BenchSettings::screen==BenchSettings::Main&&mode==Manual);release();
+ tap(ManualKey,0);waitTime(settingsHoldMs-40);assert(BenchSettings::screen==BenchSettings::Main);
+ waitTime(60);assert(BenchSettings::screen==BenchSettings::Menu&&pwmLog==0);
+ waitTime(1200);assert(BenchSettings::screen==BenchSettings::Menu); // held touch not a menu action
+ tap(56,122);assert(BenchSettings::screen==BenchSettings::Sensors);
  assert(tft.at(137,54)==" 400"&&tft.at(137,80)=="1800"&&tft.at(137,106)=="3000"&&tft.at(137,132)=="1024");
  pins[5]=LOW;waitTime(40);assert(mode==Manual&&pwmLog==0);pins[5]=HIGH;waitTime(40);
  tap(34,212);assert(BenchSettings::config.sensor[0].lo==400);
@@ -39,18 +43,31 @@ int main(int argc,char**){
  tap(275,210);tap(150,125);assert(BenchSettings::screen==BenchSettings::Limit);
  for(int i=0;i<10;++i)tap(270,104);
  tap(50,210);assert(BenchSettings::config.limit==50);
- tap(275,210);tap(150,190);assert(BenchSettings::screen==BenchSettings::Main&&pwmLog==0);
- assert(tft.at(281,227)=="SETTINGS");
+ tap(275,210);tap(265,122);assert(BenchSettings::screen==BenchSettings::Main&&pwmLog==0);
+ assert(tft.at(183,230)=="HOLD HAND: SETTINGS");
  assert(tft.at(76,90)=="100%"); // calibrated readout restored after leaving settings
  adc[25]=2200;waitTime(20);assert(pwmLog==0&&BenchSettings::trip.latched);
- assert(tft.at(81,226)=="OVER CURRENT"); // annunciates even with no jog
+ assert(tft.at(10,230)=="OVER CURRENT"); // annunciates even with no jog
  tap(RightKey,0);assert(pwmLog==0);
  adc[25]=1200;waitTime(20);assert(pwmLog==0&&BenchSettings::trip.latched);
- tap(280,228);tap(150,125);
+ release();pins[16]=LOW;waitTime(settingsHoldMs+40);
+ assert(BenchSettings::screen==BenchSettings::Menu);
+ pins[16]=HIGH;waitTime(125);tap(150,125);
  adc[25]=2400;tap(150,210);assert(BenchSettings::trip.latched);
  adc[25]=1200;tap(150,210);assert(!BenchSettings::trip.latched&&pwmLog==0);
- tap(275,210);tap(150,190);assert(pwmLog==0);
- tap(AutoKey,0);assert(mode==Auto&&tft.at(281,227).empty());
- tap(280,228);assert(BenchSettings::screen==BenchSettings::Main);
- puts("Manual gate, raw ADC, sensor setup, persistence, and PWM trip passed");
+ tap(275,210);tap(265,122);assert(pwmLog==0);
+ tap(AutoKey,0);assert(mode==Auto&&tft.at(183,230).empty());
+ adc[32]=1800;waitTime(60);
+ const int base=gain, before=pwmLog;
+ tap(RightKey,0);assert(gain==base+1&&pwmLog>before);
+ waitTime(1200);assert(gain==base+1); // one step per tap
+ tap(LeftKey,0);assert(gain==base&&pwmLog==before);
+ tap(LeftKey,0);tap(LeftKey,0);assert(gain==0&&pwmLog==0);
+ tap(ManualKey,0);waitTime(settingsHoldMs+60);
+ assert(mode==Manual&&BenchSettings::screen==BenchSettings::Main); // starts in Auto: only selects Manual
+ tap(CentreKey,0);assert(mode==Centre&&tft.at(183,230).empty());
+ release();pins[16]=LOW;waitTime(settingsHoldMs+60);
+ assert(mode==Manual&&BenchSettings::screen==BenchSettings::Main); // physical press from Centre too
+ pins[16]=HIGH;waitTime(125);
+ puts("Icons, Manual hold and abort, Auto gain, raw ADC, calibration and alarm passed");
 }

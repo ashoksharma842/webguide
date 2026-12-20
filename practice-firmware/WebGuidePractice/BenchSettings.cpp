@@ -1,5 +1,6 @@
 #include "BenchSettings.h"
 #include "LCD.h"
+#include "UiIcons.h"
 #include <Preferences.h>
 #include <cstdio>
 
@@ -12,7 +13,7 @@ namespace {
 int row = 0, pendingLimit = 0;
 uint32_t lastUpdate = 0;
 int shown[4] = {-1,-1,-1,-1};
-constexpr Rect sensorMenu{20,52,280,46}, currentMenu{20,108,280,46}, menuBack{20,172,280,44};
+constexpr Rect sensorMenu{15,81,82,82}, currentMenu{119,81,82,82}, menuBack{223,81,82,82};
 constexpr Rect minKey{8,199,72,32}, maxKey{86,199,72,32}, resetKey{164,199,72,32}, backKey{242,199,70,32};
 constexpr Rect minusKey{12,84,62,40}, plusKey{246,84,62,40};
 constexpr Rect saveKey{8,199,86,32}, clearKey{101,199,132,32};
@@ -33,6 +34,16 @@ void button(TFT_eSPI& t, Rect r, const char* str) {
   t.drawString(str,r.x+r.w/2,r.y+r.h/2,2);
   t.setTextDatum(TL_DATUM);
 }
+void tile(TFT_eSPI& t, Rect r, ui::Icon icon, const char* text) {
+  t.fillRect(r.x,r.y,r.w,r.h,TFT_CYAN);
+  t.fillRect(r.x+2,r.y+2,r.w-4,r.h-4,TFT_WHITE);
+  ui::drawIcon(t,icon,r.x+17,r.y+17,2,TFT_BLACK,TFT_WHITE);
+  t.setTextSize(1);
+  t.setTextDatum(MC_DATUM);
+  t.setTextColor(TFT_WHITE,TFT_BLACK);
+  t.drawString(text,r.x+r.w/2,r.y+r.h+15,2);
+  t.setTextDatum(TL_DATUM);
+}
 int rowY(int i) { return 51+i*26; }
 void message(TFT_eSPI& t,const char* s,uint16_t ink=TFT_YELLOW) {
   t.fillRect(8,172,304,23,TFT_BLACK);
@@ -47,10 +58,11 @@ void draw(TFT_eSPI& t, const int raw[4]) {
   t.fillScreen(TFT_BLACK);
   for (int& s : shown) s=-1;
   if (screen==Menu) {
-    label(t,12,10,"MANUAL SETTINGS (PWM OFF)",TFT_YELLOW);
-    button(t,sensorMenu,"ADC / SENSOR SETUP");
-    button(t,currentMenu,"MAX CURRENT (SIMULATED)");
-    button(t,menuBack,"BACK TO MANUAL");
+    label(t,12,12,"MANUAL SETTINGS",TFT_YELLOW);
+    label(t,12,35,"Select a tile. Bench PWM is off.");
+    tile(t,sensorMenu,ui::Icon::Sensor,"SENSORS");
+    tile(t,currentMenu,ui::Icon::Current,"MAX CURRENT");
+    tile(t,menuBack,ui::Icon::Back,"BACK");
   } else if (screen==Sensors) {
     label(t,10,6,"ADC / SENSOR SETUP  (PWM OFF)",TFT_YELLOW);
     label(t,10,30,"INPUT / PIN"); label(t,135,30,"RAW"); label(t,221,30,"MIN / MAX");
@@ -89,10 +101,6 @@ void load() {
   if (prefs.begin("wg-bench-cfg", true) && prefs.getBytesLength("config-v1")==sizeof candidate &&
       prefs.getBytes("config-v1",&candidate,sizeof candidate)==sizeof candidate &&
       candidate.valid()) config=candidate;
-}
-void homeButton(TFT_eSPI& t, bool visible) {
-  if (visible) button(t,settingsKey,"SETTINGS");
-  else t.fillRect(settingsKey.x,settingsKey.y,settingsKey.w,settingsKey.h,TFT_BLACK);
 }
 void open(TFT_eSPI& t) {
   screen=Menu;

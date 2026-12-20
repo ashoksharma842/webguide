@@ -1,0 +1,12 @@
+WebGuidePractice 1.2.5 — classic ESP32 practice board only.
+USB power only; keep H1 unplugged. No motor or external supply.
+Install this app-only .bin via the 1.2.3/1.2.4 local Wi-Fi QR flow.
+
+Mode symbols: circular arrow = Auto, hand = Manual, inward arrows = Centre.
+Tap the hand to enter Manual. Release, then hold the hand for one second
+to enter Settings. The physical Manual key on the practice PCB works too.
+Settings menu: square Sensors, Max Current, and Back tiles.
+In Auto, the right arrow raises gain and the left arrow lowers it one
+step per tap. In Manual the arrows still jog; release to stop.
+ADC calibration, raw readouts, current trip, and OTA QR are retained.
+Build and simulated input/display tests passed. Hardware not tested here.

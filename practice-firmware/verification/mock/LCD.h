@@ -1,6 +1,7 @@
 #pragma once
 #include "Arduino.h"
 #include <string>
+#include <cassert>
 #include <map>
 #include <utility>
 enum Key {S1Key,S2Key,AutoKey,ManualKey,CentreKey,SourceKey,LeftKey,RightKey,KeyCount};
@@ -23,7 +24,11 @@ struct TFT_eSPI {
    else ++i;
   }
  }
- void fillRoundRect(int,int,int,int,int,int){}
+ void pixel(int x,int y){assert(x>=0&&x<320&&y>=0&&y<240);}
+ void fillRoundRect(int x,int y,int w,int h,int,int){pixel(x,y);pixel(x+w-1,y+h-1);}
+ void drawLine(int x,int y,int x2,int y2,int){pixel(x,y);pixel(x2,y2);}
+ void drawCircle(int x,int y,int r,int){pixel(x-r,y-r);pixel(x+r,y+r);}
+ void fillTriangle(int x,int y,int x2,int y2,int x3,int y3,int){pixel(x,y);pixel(x2,y2);pixel(x3,y3);}
  void fillScreen(int){text.clear();}
  void setTextDatum(int){}
  void setTextColor(int,int){}
