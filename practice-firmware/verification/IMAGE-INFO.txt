@@ -1,5 +1,5 @@
 esptool v5.1.0
-Image size: 1000944 bytes
+Image size: 1001184 bytes
 
 ESP32 Image Header
 ==================
@@ -22,24 +22,24 @@ Segments Information
 ====================
 Segment   Length   Load addr   File offs  Memory types
 -------  -------  ----------  ----------  ------------
-      0  0x29bc4  0x3f400020  0x00000018  DROM
-      1  0x05e94  0x3ffbdb60  0x00029be4  BYTE_ACCESSIBLE, DRAM
-      2  0x00590  0x40080000  0x0002fa80  IRAM
-      3  0xb02d0  0x400d0020  0x00030018  IROM
-      4  0x142ac  0x40080590  0x000e02f0  IRAM
-      5  0x00020  0x50000200  0x000f45a4  RTC_DATA
+      0  0x29c54  0x3f400020  0x00000018  DROM
+      1  0x05e94  0x3ffbdb60  0x00029c74  BYTE_ACCESSIBLE, DRAM
+      2  0x00500  0x40080000  0x0002fb10  IRAM
+      3  0xb032c  0x400d0020  0x00030018  IROM
+      4  0x1433c  0x40080500  0x000e034c  IRAM
+      5  0x00020  0x50000200  0x000f4690  RTC_DATA
 
 ESP32 Image Footer
 ==================
-Checksum: 0x3d (valid)
-Validation hash: d369eff7ff0f263cd42917c0a1bf540a7ff1cc77c49165912c80f5128923ed35 (valid)
+Checksum: 0xc3 (valid)
+Validation hash: efce86f6fac081acaed7b6ab24dd6010fe512514401ea4277fcd785f0120d154 (valid)
 
 Application Information
 =======================
 Project name: arduino-lib-builder
 App version: 8cabf2c
 Compile time: Feb 11 2026 19:51:20
-ELF file SHA256: 106c282136f2659d48ca57cf9b41290481bcfcc2c874f5cc1cb63229897001d0
+ELF file SHA256: b37296475c4b7630fe38559c75c276fff0540034c882ac049ffab5ef961a5091
 ESP-IDF: v5.5.2-729-g87912cd291
 Minimal eFuse block revision: 0.0
 Maximal eFuse block revision: 0.99

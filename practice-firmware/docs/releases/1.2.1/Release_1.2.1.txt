@@ -1,0 +1,7 @@
+WebGuidePractice 1.2.1 — LCD diagnostic build, original practice PCB only
+- Reduces TFT SPI write/read speeds from 27/20 MHz to 8/6 MHz; touch to 1 MHz.
+- Adds serial messages at TFT init, calibration, and local OTA AP startup.
+- No motor/control or OTA transport behavior changes.
+- Build: Arduino ESP32 3.3.7, ESP32 Dev Module, default 4 MB partitions.
+- All host control/integration and image length tests passed. Physical LCD fix unverified.
+- USB power only, H1 unplugged. Existing SENSOR1 GPIO12 pull-up requires button held during reset.

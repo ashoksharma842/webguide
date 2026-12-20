@@ -197,12 +197,16 @@ void setup() {
   Serial.println("WebGuidePractice " WG_VERSION " | USB bench | keep H1 unplugged");
   if (!pwmOK) Serial.println("PWM setup failed: outputs disabled");
   analogReadResolution(12);
+  Serial.println("TFT init at 8 MHz");
   tft.init();
   tft.setRotation(1);
+  Serial.println("TFT init returned");
   // The physical Centre key is GPIO17 (not a boot-strapping pin).
   otaMode = physical[2].stable; // sampled before the TFT starts
   if (otaMode) { BenchOTA::start(tft); return; }
+  Serial.println("Touch calibration: waiting if not saved");
   touch_calibrate(digitalRead(16) == LOW);
+  Serial.println("Touch calibration returned");
   tft.fillScreen(TFT_BLACK);
   tft.setFreeFont(&FreeMono9pt7b);
   height = tft.height(); width = tft.width();

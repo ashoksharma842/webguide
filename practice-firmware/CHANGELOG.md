@@ -2,6 +2,10 @@
 
 Reconstructed in order from the saved source archives; dates and hashes are not the original development history. Release tags identify the recovered snapshots.
 
+## 1.2.1 — Slow LCD SPI and add boot diagnostics
+
+Reduces display and touch SPI speeds and adds serial diagnostics for LCD/OTA startup.
+
 ## 1.2.0 — Add local Wi-Fi OTA for the practice board
 
 Adds the board-hosted OTA page with a motor-output inhibit during maintenance.

@@ -188,6 +188,7 @@ void BenchOTA::start(TFT_eSPI& screen) {
     banner("Wi-Fi failed. Reset to retry.", TFT_RED); return;
   }
   const String ip = WiFi.softAPIP().toString();
+  Serial.printf("Local OTA SSID: %s | password: %s | URL: http://%s\n", ssid, wifiKey, ip.c_str());
   tft->setCursor(12, 60); tft->print("Join Wi-Fi: "); tft->println(ssid);
   tft->setCursor(12, 82); tft->print("Password: "); tft->println(wifiKey);
   tft->setCursor(12, 104); tft->print("Open http://"); tft->println(ip);

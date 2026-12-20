@@ -1,8 +1,4 @@
-Arduino target: esp32:esp32:esp32:PartitionScheme=default (ESP32 Dev Module, 4 MB).
-Espressif Arduino core 3.3.7: full sketch compiled. Program: 1000803 bytes.
-Standalone application image: 1000944 bytes, fits each 1310720-byte OTA slot.
-esptool 5.1.0 image-info: verified ESP32 chip ID, footer checksum and validation hash.
-Desktop regression: control math, sketch input/output replay, OTA-mode output
-inhibition, image type and size checks. Updater page JavaScript passed node --check.
-Physical board, Wi-Fi, Safari/Chrome transfer to the board, and flash reboot were
-not tested on hardware.
+Sketch uses 1001039 bytes (76%) of program storage space. Maximum is 1310720 bytes.
+Global variables use 48380 bytes (14%) of dynamic memory, leaving 279300 bytes for local variables. Maximum is 327680 bytes.
+1245914 control assertions, classic sketch integration, OTA boot and image-header tests passed
+Physical LCD/OTA not yet verified
